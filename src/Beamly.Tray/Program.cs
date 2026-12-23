@@ -1,3 +1,5 @@
+using Velopack;
+
 namespace Beamly.Tray;
 
 internal static class Program
@@ -5,6 +7,11 @@ internal static class Program
     [STAThread]
     private static void Main()
     {
+        // Must run first: handles install, update and uninstall hooks, then returns for a normal start.
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => StartWithWindows.Disable())
+            .Run();
+
         using var singleInstance = new Mutex(initiallyOwned: true, @"Local\Beamly.Tray", out var isFirst);
         if (!isFirst)
         {

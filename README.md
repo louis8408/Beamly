@@ -21,12 +21,21 @@ Beamly runs the same negotiation with its own implementation and gets past that 
 - Captures what the PC is playing (WASAPI loopback) and sends it in the same stream as AAC, so sound stays in sync
 - Tray app: Cast / Stop, quality presets, automatic retries; plus a CLI (`list`, `probe`, `cast`)
 
+## Install
+
+Download **Beamly-win-Setup.exe** from the [latest release](https://github.com/louis8408/Beamly/releases/latest) and run it.
+It installs for your user only (no administrator rights), adds a Start menu shortcut, updates itself from GitHub Releases,
+and can be removed from *Settings → Apps*. Beamly lives in the system tray: double-click the projector icon to cast.
+
+The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC": choose
+*More info → Run anyway*.
+
 ## Requirements
 
 - Windows 10/11 with a Wi-Fi adapter whose driver supports Miracast
   (`netsh wlan show drivers` → *Wireless Display Supported: Yes*)
-- [ffmpeg](https://ffmpeg.org) on the PATH or installed via `winget install Gyan.FFmpeg`
-- .NET 10 SDK to build from source
+- [ffmpeg](https://ffmpeg.org): Beamly offers to install it with winget on first use (it isn't bundled because of its GPL licence)
+- To build from source: the .NET 10 SDK
 
 ## Tested with
 
