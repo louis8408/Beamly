@@ -1,0 +1,54 @@
+name: Release
+
+# Push a tag like v0.2.0 to build the installer and publish it as a GitHub Release.
+# Installed copies of Beamly find the new release and offer to update.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  VPK_VERSION: 1.2.161 # keep in step with the Velopack package in src/Beamly.Tray
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Version from tag
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Test
+        run: dotnet test Beamly.slnx -c Release --filter "Category!=Desktop"
+
+      - name: Publish (self-contained, no .NET needed on the user's PC)
+        run: dotnet publish src/Beamly.Tray -c Release -r win-x64 --self-contained -p:Version=$env:VERSION -o publish
+
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version $env:VPK_VERSION
+
+      - name: Fetch the previous release (enables small delta updates)
+        continue-on-error: true # there is none for the first release
+        run: vpk download github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}"
+
+      - name: Build the installer
+        run: >
+          vpk pack --packId Beamly --packVersion $env:VERSION --packDir publish --mainExe Beamly.exe
+          --packTitle Beamly --packAuthors "Louis Esterhuizen" --icon assets/beamly.ico
+
+      - name: Publish the GitHub Release
+        run: >
+          vpk upload github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}"
+          --publish --releaseName "Beamly $env:VERSION" --tag "${{ github.ref_name }}"

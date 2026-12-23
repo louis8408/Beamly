@@ -1,5 +1,7 @@
 <Project>
   <PropertyGroup>
+    <!-- Release builds override this with -p:Version=x.y.z from the git tag. -->
+    <Version>0.1.0</Version>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

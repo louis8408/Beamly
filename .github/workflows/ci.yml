@@ -21,7 +21,7 @@ jobs:
       - name: Begin SonarCloud analysis
         if: env.SONAR_TOKEN != ''
         run: >
-          dotnet sonarscanner begin /k:"beamly" /o:"${{ vars.SONAR_ORGANIZATION }}"
+          dotnet sonarscanner begin /k:"louis8408_Beamly" /o:"${{ vars.SONAR_ORGANIZATION }}"
           /d:sonar.token="${{ secrets.SONAR_TOKEN }}" /d:sonar.host.url="https://sonarcloud.io"
           /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml"
       - name: Build
