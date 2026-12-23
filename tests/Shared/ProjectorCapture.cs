@@ -1,6 +1,6 @@
 // Captured with pktmon from "Bedroom Elfin Flip" on 2026-12-23 (Windows Miracast source, MTK LCDTV sink).
 // Exact bytes of each RTSP message, in the order they crossed the wire.
-namespace ElfinFlip.TestFixtures;
+namespace Beamly.TestFixtures;
 
 public static class ProjectorCapture
 {

@@ -1,0 +1,74 @@
+# Beamly
+
+**Cast your Windows desktop — with sound — to Miracast-compatible projectors and TVs, even when Windows' own "Connect" (Win+K) fails.**
+
+Beamly implements the Wi-Fi Display (Miracast) *source* protocol itself instead of relying on Windows' built-in
+casting stack. As far as we know, it is the only open-source Windows sender that speaks the Miracast protocol
+directly to off-the-shelf receivers.
+
+## Why
+
+Some receivers connect to Windows, then drop the session about a second later. On the projector we started with,
+a packet capture showed Windows itself closing the connection 0.1 s after the receiver's capability reply.
+Beamly runs the same negotiation with its own implementation and gets past that point.
+
+## What it does
+
+- Finds the receiver over Wi-Fi Direct and links to it (WinRT Wi-Fi Direct APIs)
+- Runs the full RTSP control exchange (M1–M8) with keep-alives and a clean teardown
+- Captures the desktop with Desktop Duplication, encodes H.264 on the GPU (NVENC) or CPU (x264) via ffmpeg,
+  and streams MPEG-TS over RTP
+- Captures what the PC is playing (WASAPI loopback) and sends it in the same stream as AAC, so sound stays in sync
+- Tray app: Cast / Stop, quality presets, automatic retries; plus a CLI (`list`, `probe`, `cast`)
+
+## Requirements
+
+- Windows 10/11 with a Wi-Fi adapter whose driver supports Miracast
+  (`netsh wlan show drivers` → *Wireless Display Supported: Yes*)
+- [ffmpeg](https://ffmpeg.org) on the PATH or installed via `winget install Gyan.FFmpeg`
+- .NET 10 SDK to build from source
+
+## Tested with
+
+| Receiver | Result |
+|---|---|
+| Elfin Flip projector (MediaTek "MTK LCDTV" receiver) | Desktop and sound at 1080p30 |
+
+Tried it with another receiver? Please open an issue with the result — that is the most useful contribution right now.
+
+## Build and run
+
+```powershell
+dotnet build Beamly.slnx
+dotnet test Beamly.slnx
+dotnet run --project src\Beamly.Cli -- cast --name "Your projector name"
+```
+
+Run the receiver's Miracast screen first. If discovery finds nothing after a dropped session, unplugging and
+replugging a USB Wi-Fi adapter resets Windows' Wi-Fi Direct state.
+
+## Troubleshooting
+
+- **VPN software** (NordVPN was confirmed) can block the Miracast control connection even when disconnected.
+- **Copy-protected video**: browser playback may show black unless hardware acceleration is turned off in the
+  browser's settings. Beamly does not bypass copy protection.
+
+## Architecture
+
+Clean Architecture: `Domain` (RTSP and Wi-Fi Display model, ports) → `Application` (negotiation, casting use cases)
+→ `Infrastructure` (WinRT, TCP, ffmpeg, WASAPI) → `Cli` / `Tray` (composition roots). The layering is enforced by
+architecture tests.
+
+## See also
+
+- [MiracleCast](https://github.com/albfan/miraclecast) — Miracast source and sink for Linux
+- [Microsoft MS-MICE](https://learn.microsoft.com/openspecs/windows_protocols/ms-mice/) — Miracast over infrastructure
+
+## Support
+
+Beamly is free and MIT-licensed. If it saved your evening, you can support it through the **Sponsor** button on this page.
+
+## Legal
+
+Miracast® is a registered trademark of the Wi-Fi Alliance. Beamly is not certified by or affiliated with the
+Wi-Fi Alliance or any receiver manufacturer; "Miracast-compatible" describes the protocol it implements.
