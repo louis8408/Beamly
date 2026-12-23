@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\src\ElfinFlip.Application\ElfinFlip.Application.csproj" />
     <ProjectReference Include="..\..\src\ElfinFlip.Infrastructure\ElfinFlip.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\ElfinFlip.Cli\ElfinFlip.Cli.csproj" />
+    <ProjectReference Include="..\..\src\ElfinFlip.Tray\ElfinFlip.Tray.csproj" />
   </ItemGroup>
 
 </Project>

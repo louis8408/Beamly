@@ -4,6 +4,7 @@
     <Project Path="src/ElfinFlip.Cli/ElfinFlip.Cli.csproj" />
     <Project Path="src/ElfinFlip.Domain/ElfinFlip.Domain.csproj" />
     <Project Path="src/ElfinFlip.Infrastructure/ElfinFlip.Infrastructure.csproj" />
+    <Project Path="src/ElfinFlip.Tray/ElfinFlip.Tray.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ElfinFlip.ArchitectureTests/ElfinFlip.ArchitectureTests.csproj" />

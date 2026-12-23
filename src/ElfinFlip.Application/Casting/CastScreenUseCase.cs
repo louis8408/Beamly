@@ -10,7 +10,8 @@ public sealed record CastOptions(
     CeaResolution PreferredResolution,
     int BitrateKbps,
     TimeSpan KeepAliveInterval,
-    Action<TranscriptEntry>? OnMessage = null);
+    Action<TranscriptEntry>? OnMessage = null,
+    Action? OnStreaming = null);
 
 public enum CastStage
 {
@@ -70,7 +71,8 @@ public sealed class CastScreenUseCase(
 
         await using var stream = await streamer.StartAsync(
             new ScreenStreamRequest(session.Link.RemoteAddress, rtpPort.Value, format, options.BitrateKbps), stopToken);
-        progress.Report($"Streaming ({stream.Description}). Press Ctrl+C to stop.");
+        progress.Report($"Streaming ({stream.Description}).");
+        options.OnStreaming?.Invoke();
 
         var stoppedByUser = Task.Delay(Timeout.Infinite, stopToken).ContinueWith(_ => { }, TaskScheduler.Default);
         var stop = Task.WhenAny(stoppedByUser, stream.Completion, session.Link.Disconnected);

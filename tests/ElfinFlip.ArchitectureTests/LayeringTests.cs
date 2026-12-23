@@ -10,15 +10,17 @@ public sealed class LayeringTests
     private const string Application = "ElfinFlip.Application";
     private const string Infrastructure = "ElfinFlip.Infrastructure";
     private const string Cli = "ElfinFlip.Cli";
+    private const string Tray = "ElfinFlip.Tray";
+    private const string TrayAssemblyName = "ElfinFlip"; // the tray exe's assembly name
 
     // Concrete platform/transport APIs that must stay in Infrastructure.
-    private static readonly string[] PlatformNamespaces = ["Windows", "WinRT", "System.Net.Sockets"];
+    private static readonly string[] PlatformNamespaces = ["Windows", "WinRT", "System.Net.Sockets", "System.Windows.Forms", "NAudio"];
 
     [Fact]
     public void Domain_has_no_outward_dependencies()
     {
         var result = Types.InAssembly(typeof(RtspMessage).Assembly)
-            .ShouldNot().HaveDependencyOnAny([Application, Infrastructure, Cli, .. PlatformNamespaces])
+            .ShouldNot().HaveDependencyOnAny([Application, Infrastructure, Cli, Tray, .. PlatformNamespaces])
             .GetResult();
 
         Assert.True(result.IsSuccessful, Describe(result));
@@ -28,10 +30,20 @@ public sealed class LayeringTests
     public void Application_depends_only_on_domain_abstractions()
     {
         var result = Types.InAssembly(typeof(ProbeSinkUseCase).Assembly)
-            .ShouldNot().HaveDependencyOnAny([Infrastructure, Cli, .. PlatformNamespaces])
+            .ShouldNot().HaveDependencyOnAny([Infrastructure, Cli, Tray, .. PlatformNamespaces])
             .GetResult();
 
         Assert.True(result.IsSuccessful, Describe(result));
+    }
+
+    [Fact]
+    public void Presentation_apps_do_not_depend_on_each_other()
+    {
+        var tray = Types.InAssembly(System.Reflection.Assembly.Load(TrayAssemblyName)).ShouldNot().HaveDependencyOn(Cli).GetResult();
+        var cli = Types.InAssembly(typeof(ElfinFlip.Cli.SyncProgress).Assembly).ShouldNot().HaveDependencyOn(Tray).GetResult();
+
+        Assert.True(tray.IsSuccessful, Describe(tray));
+        Assert.True(cli.IsSuccessful, Describe(cli));
     }
 
     [Fact]
@@ -49,7 +61,7 @@ public sealed class LayeringTests
     public void Infrastructure_implements_domain_ports_without_knowing_application_or_presentation()
     {
         var result = Types.InAssembly(typeof(TcpRtspListenerFactory).Assembly)
-            .ShouldNot().HaveDependencyOnAny(Application, Cli)
+            .ShouldNot().HaveDependencyOnAny(Application, Cli, Tray)
             .GetResult();
 
         Assert.True(result.IsSuccessful, Describe(result));
