@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ElfinFlip.Application/ElfinFlip.Application.csproj" />
+    <Project Path="src/ElfinFlip.Cli/ElfinFlip.Cli.csproj" />
+    <Project Path="src/ElfinFlip.Domain/ElfinFlip.Domain.csproj" />
+    <Project Path="src/ElfinFlip.Infrastructure/ElfinFlip.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ElfinFlip.ArchitectureTests/ElfinFlip.ArchitectureTests.csproj" />
+    <Project Path="tests/ElfinFlip.IntegrationTests/ElfinFlip.IntegrationTests.csproj" />
+    <Project Path="tests/ElfinFlip.UnitTests/ElfinFlip.UnitTests.csproj" />
+  </Folder>
+</Solution>
