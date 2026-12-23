@@ -1,0 +1,71 @@
+name: Projector / TV report
+description: Tell us how Beamly worked with your projector or TV, good or bad
+title: "[Receiver] <brand and model>: <works / partly works / does not work>"
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Every report, including "it works", helps others and improves the compatibility list.
+        **Before attaching logs:** they contain the projector's name and local network addresses. Remove anything you don't want public.
+  - type: input
+    id: receiver
+    attributes:
+      label: Projector or TV (brand and model)
+      placeholder: e.g. Elfin Flip, Hisense 55A6, Anycast M2 dongle
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Works (picture and sound)
+        - Picture works, no sound
+        - Connects, then drops or freezes
+        - Projector not found
+        - Found, but never connects
+        - Other (describe below)
+    validations:
+      required: true
+  - type: dropdown
+    id: windows-miracast
+    attributes:
+      label: Does Windows' own Connect (Win+K) work with this receiver?
+      options:
+        - "Yes"
+        - "No"
+        - Didn't try
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: e.g. Windows 11 24H2 (run winver)
+  - type: input
+    id: adapter
+    attributes:
+      label: Wi-Fi adapter
+      placeholder: e.g. TP-Link Archer T3U (USB), Intel AX211 (built-in)
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card
+      placeholder: e.g. NVIDIA RTX 3050, Intel Iris Xe
+  - type: input
+    id: version
+    attributes:
+      label: Beamly version
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: Quality setting used, how long it ran, anything you noticed.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Tray app: right-click the icon → Open logs folder, and paste the part from your attempt.
+        Command line: `Beamly.Cli probe --name "<your receiver>"` and paste the log file it saves.
+        The projector's reply to the capability request (the lines starting with `wfd_`) is the most useful part.
+      render: text

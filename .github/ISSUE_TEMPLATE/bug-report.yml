@@ -1,0 +1,23 @@
+name: Bug report
+description: Something in Beamly itself is broken (crash, menu, installer, ...)
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: version
+    attributes:
+      label: Beamly and Windows version
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (remove anything private)
+      render: text

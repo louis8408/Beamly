@@ -32,9 +32,16 @@ Beamly runs the same negotiation with its own implementation and gets past that 
 
 | Receiver | Result |
 |---|---|
-| Elfin Flip projector (MediaTek "MTK LCDTV" receiver) | Desktop and sound at 1080p30 |
+| Elfin Flip projector (MediaTek receiver) | ✅ Desktop and sound at 1080p30 |
 
-Tried it with another receiver? Please open an issue with the result — that is the most useful contribution right now.
+Beamly has only been tested with one receiver so far. The full list, including Wi-Fi adapters, is in
+[COMPATIBILITY.md](COMPATIBILITY.md).
+
+## Did it work with your projector or TV?
+
+Please tell us either way: **[report your projector or TV](https://github.com/louis8408/Beamly/issues/new?template=compatibility-report.yml)**.
+It's a short form (model, what happened, your Wi-Fi adapter) with an optional log. Reports that it *works* are just as
+useful: they go straight into the compatibility list. Beamly sends nothing anywhere by itself; you choose what to share.
 
 ## Build and run
 
