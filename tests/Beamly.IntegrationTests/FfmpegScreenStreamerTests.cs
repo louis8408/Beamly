@@ -37,7 +37,7 @@ public sealed class FfmpegScreenStreamerTests
         }
         catch (OperationCanceledException)
         {
-            Assert.Fail($"No RTP within 15 s. ffmpeg said: {cast.FailureDetail}");
+            Assert.Fail($"No RTP within 15 s. Is the screen on? (Screen capture gets no frames while the display sleeps.) ffmpeg said: {cast.FailureDetail}");
             throw;
         }
 

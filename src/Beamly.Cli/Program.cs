@@ -1,26 +1,32 @@
-using System.Globalization;
 using System.Text;
 using Beamly.Application.Casting;
 using Beamly.Application.Connection;
 using Beamly.Application.Negotiation;
 using Beamly.Application.Probing;
 using Beamly.Cli;
-using Beamly.Domain.Wfd;
 using Beamly.Infrastructure.Rtsp;
 using Beamly.Infrastructure.Streaming;
 using Beamly.Infrastructure.WifiDirect;
 
 // Composition root: the only place that knows the concrete infrastructure.
-var command = args.FirstOrDefault() ?? "cast";
-var connection = new SinkConnectionOptions(
-    Option(args, "--name") ?? "Bedroom Elfin Flip",
-    TimeSpan.FromSeconds(Number(args, "--discover", 10)),
-    TimeSpan.FromSeconds(Number(args, "--wait", 20)));
+CliArguments cli;
+try
+{
+    cli = CliArguments.Parse(args);
+}
+catch (CliUsageException ex)
+{
+    Console.WriteLine(ex.Message);
+    Console.WriteLine(CliArguments.Usage);
+    return 2;
+}
+
+var connection = new SinkConnectionOptions(cli.SinkName, cli.Discover, cli.Wait);
 
 using var cts = new CancellationTokenSource();
-if (Option(args, "--seconds") is not null)
+if (cli.AutoStop is { } autoStop)
 {
-    cts.CancelAfter(TimeSpan.FromSeconds(Number(args, "--seconds", 60))); // auto-stop, for shells without Ctrl+C
+    cts.CancelAfter(autoStop); // auto-stop, for shells without Ctrl+C
 }
 
 Console.CancelKeyPress += (_, e) =>
@@ -40,7 +46,7 @@ var progress = new SyncProgress(line =>
 var opener = new SinkSessionOpener(
     new WinRtWfdSourceAdvertiser(), new WinRtWifiDirectSinkFinder(), new WinRtWifiDirectConnector(), new TcpRtspListenerFactory());
 
-switch (command)
+switch (cli.Command)
 {
     case "list":
         foreach (var sink in await new WinRtWifiDirectSinkFinder().DiscoverAsync(connection.DiscoveryDuration, cts.Token))
@@ -59,32 +65,24 @@ switch (command)
 
     case "cast":
         var streamer = new FfmpegScreenStreamer(new FfmpegStreamerOptions(
-            Encoder: Option(args, "--encoder") == "x264" ? VideoEncoder.X264 : VideoEncoder.Nvenc,
-            Capture: Option(args, "--capture") == "gdigrab" ? CaptureMethod.Gdigrab : CaptureMethod.Ddagrab,
-            MonitorIndex: (int)Number(args, "--monitor", 0)));
+            Encoder: cli.Encoder,
+            Capture: cli.Capture,
+            MonitorIndex: cli.MonitorIndex));
         var cast = new CastScreenUseCase(opener, new WfdSourceNegotiator(), new WfdPlaybackNegotiator(), streamer);
         var options = new CastOptions(
             connection,
-            Resolution(Option(args, "--res")),
-            (int)Number(args, "--bitrate", 8000),
+            cli.Quality.Resolution,
+            cli.BitrateKbps,
             TimeSpan.FromSeconds(20),
-            entry => progress.Report(Describe(entry)));
+            entry => progress.Report(TranscriptFormatter.Describe(entry) + "\n"));
 
         var report = await cast.RunAsync(options, progress, cts.Token);
-        progress.Report($"RESULT: {report.Stage}{Suffix(report.Detail)}");
+        progress.Report(CastGuidance.ResultLine(report));
         await SaveLogAsync("cast");
         return report.Stage is CastStage.StoppedByUser or CastStage.StoppedBySink ? 0 : 1;
 
     default:
-        Console.WriteLine("""
-            usage: Beamly.Cli [cast|probe|list] [options]
-              --name "Bedroom Elfin Flip"   sink to connect to (substring match)
-              --discover 10 --wait 20       seconds to scan / to wait for the sink
-              --res 1080p30|1080p60|720p60|720p30
-              --bitrate 8000                kbps
-              --encoder nvenc|x264  --capture ddagrab|gdigrab  --monitor 0
-              --seconds 60                  stop by itself after this long
-            """);
+        Console.WriteLine(CliArguments.Usage);
         return 2;
 }
 
@@ -92,14 +90,8 @@ void PrintTranscript(IEnumerable<TranscriptEntry> transcript)
 {
     foreach (var entry in transcript)
     {
-        progress.Report(Describe(entry));
+        progress.Report(TranscriptFormatter.Describe(entry) + "\n");
     }
-}
-
-static string Describe(TranscriptEntry entry)
-{
-    var arrow = entry.Direction == MessageDirection.SourceToSink ? ">>> PC -> projector" : "<<< projector -> PC";
-    return $"{arrow}\n{entry.Message.Serialize().TrimEnd()}\n";
 }
 
 async Task SaveLogAsync(string kind)
@@ -110,20 +102,3 @@ async Task SaveLogAsync(string kind)
 }
 
 static string Suffix(string? detail) => detail is null ? string.Empty : " - " + detail;
-
-static string? Option(string[] args, string name)
-{
-    var i = Array.IndexOf(args, name);
-    return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
-}
-
-static double Number(string[] args, string name, double fallback) =>
-    Option(args, name) is { } v ? double.Parse(v, CultureInfo.InvariantCulture) : fallback;
-
-static CeaResolution Resolution(string? value) => value switch
-{
-    "720p30" => CeaResolution.Hd720p30,
-    "720p60" => CeaResolution.Hd720p60,
-    "1080p60" => CeaResolution.FullHd1080p60,
-    _ => CeaResolution.FullHd1080p30,
-};

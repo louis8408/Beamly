@@ -24,10 +24,18 @@ jobs:
           dotnet sonarscanner begin /k:"louis8408_Beamly" /o:"${{ vars.SONAR_ORGANIZATION }}"
           /d:sonar.token="${{ secrets.SONAR_TOKEN }}" /d:sonar.host.url="https://sonarcloud.io"
           /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml"
+          /d:sonar.coverage.exclusions="src/Beamly.Tray/**,src/Beamly.Cli/Program.cs"
       - name: Build
         run: dotnet build Beamly.slnx -c Release
-      - name: Test (unit, integration, architecture) with coverage
-        run: dotnet test Beamly.slnx -c Release --no-build --collect:"XPlat Code Coverage" --filter "Category!=Desktop" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+      - name: Test (unit, presentation, integration, architecture) with coverage
+        # Desktop tests need a screen, Wi-Fi Direct or an audio device, which CI runners don't have.
+        run: dotnet test Beamly.slnx -c Release --no-build --settings coverage.runsettings --collect:"XPlat Code Coverage" --filter "Category!=Desktop"
+      - name: Coverage summary
+        if: always()
+        run: |
+          dotnet tool install --global dotnet-reportgenerator-globaltool
+          reportgenerator -reports:"**/TestResults/**/coverage.cobertura.xml" -targetdir:coverage-report -reporttypes:MarkdownSummaryGithub
+          Get-Content coverage-report/SummaryGithub.md >> $env:GITHUB_STEP_SUMMARY
       - name: End SonarCloud analysis
         if: env.SONAR_TOKEN != ''
         run: dotnet sonarscanner end /d:sonar.token="${{ secrets.SONAR_TOKEN }}"
