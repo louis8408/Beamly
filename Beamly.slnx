@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Beamly.Application/Beamly.Application.csproj" />
+    <Project Path="src/Beamly.Cli/Beamly.Cli.csproj" />
+    <Project Path="src/Beamly.Domain/Beamly.Domain.csproj" />
+    <Project Path="src/Beamly.Infrastructure/Beamly.Infrastructure.csproj" />
+    <Project Path="src/Beamly.Tray/Beamly.Tray.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Beamly.ArchitectureTests/Beamly.ArchitectureTests.csproj" />
+    <Project Path="tests/Beamly.IntegrationTests/Beamly.IntegrationTests.csproj" />
+    <Project Path="tests/Beamly.UnitTests/Beamly.UnitTests.csproj" />
+  </Folder>
+</Solution>

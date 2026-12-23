@@ -21,13 +21,13 @@ jobs:
       - name: Begin SonarCloud analysis
         if: env.SONAR_TOKEN != ''
         run: >
-          dotnet sonarscanner begin /k:"elfinflip" /o:"${{ vars.SONAR_ORGANIZATION }}"
+          dotnet sonarscanner begin /k:"beamly" /o:"${{ vars.SONAR_ORGANIZATION }}"
           /d:sonar.token="${{ secrets.SONAR_TOKEN }}" /d:sonar.host.url="https://sonarcloud.io"
           /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml"
       - name: Build
-        run: dotnet build ElfinFlip.slnx -c Release
+        run: dotnet build Beamly.slnx -c Release
       - name: Test (unit, integration, architecture) with coverage
-        run: dotnet test ElfinFlip.slnx -c Release --no-build --collect:"XPlat Code Coverage" --filter "Category!=Desktop" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
+        run: dotnet test Beamly.slnx -c Release --no-build --collect:"XPlat Code Coverage" --filter "Category!=Desktop" -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=opencover
       - name: End SonarCloud analysis
         if: env.SONAR_TOKEN != ''
         run: dotnet sonarscanner end /d:sonar.token="${{ secrets.SONAR_TOKEN }}"

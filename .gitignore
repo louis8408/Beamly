@@ -481,5 +481,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# ElfinFlip run logs (contain local network addresses)
+# Beamly run logs (contain local network addresses)
+beamly-*.log
+# old run logs from before the rename
 elfinflip-*.log
