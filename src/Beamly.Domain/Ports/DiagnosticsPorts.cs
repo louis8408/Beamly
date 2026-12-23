@@ -16,3 +16,13 @@ public interface IStreamerPrerequisite
 {
     bool IsInstalled { get; }
 }
+
+/// <summary>Whether the app starts when the user signs in to Windows.</summary>
+public interface IStartupRegistration
+{
+    bool IsEnabled { get; }
+
+    void Enable(string executablePath);
+
+    void Disable();
+}

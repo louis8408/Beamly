@@ -2,9 +2,9 @@ using System.Diagnostics;
 using Beamly.Application.Casting;
 using Beamly.Application.Connection;
 using Beamly.Application.Negotiation;
-using Beamly.Domain.Wfd;
 using Beamly.Infrastructure.Diagnostics;
 using Beamly.Infrastructure.Rtsp;
+using Beamly.Infrastructure.Startup;
 using Beamly.Infrastructure.Streaming;
 using Beamly.Infrastructure.WifiDirect;
 
@@ -15,20 +15,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
 {
     private const string SinkName = "Bedroom Elfin Flip";
 
-    private static readonly (string Label, CeaResolution Resolution, int Kbps)[] Qualities =
-    [
-        ("1080p, 30 fps", CeaResolution.FullHd1080p30, 8000),
-        ("1080p, 60 fps", CeaResolution.FullHd1080p60, 12000),
-        ("720p, 60 fps", CeaResolution.Hd720p60, 6000),
-        ("720p, 30 fps (weak Wi-Fi)", CeaResolution.Hd720p30, 4000),
-    ];
-
     private readonly CastController _controller;
     private readonly CastLogFile _log = new();
     private readonly TrayIcons _icons = new();
     private readonly AppUpdates _updates = new();
     private readonly FfmpegSetup _ffmpeg = new(new FfmpegPrerequisite());
     private readonly ProblemReporter _reporter = new(new WindowsSystemInfoProvider(), SinkName);
+    private readonly RegistryStartupRegistration _startup = new();
     private readonly NotifyIcon _tray;
     private readonly ToolStripMenuItem _castItem;
     private readonly ToolStripMenuItem _qualityMenu;
@@ -51,15 +44,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
             Font = new Font(SystemFonts.MenuFont!, FontStyle.Bold),
         };
         _qualityMenu = new ToolStripMenuItem("Quality");
-        for (var i = 0; i < Qualities.Length; i++)
+        for (var i = 0; i < QualityPresets.All.Count; i++)
         {
             var index = i;
-            _qualityMenu.DropDownItems.Add(new ToolStripMenuItem(Qualities[i].Label, null, (_, _) => SelectQuality(index)) { Checked = i == 0 });
+            _qualityMenu.DropDownItems.Add(new ToolStripMenuItem(QualityPresets.All[i].Label, null, (_, _) => SelectQuality(index)) { Checked = i == 0 });
         }
 
         var startup = new ToolStripMenuItem("Start with Windows", null, (s, _) => ToggleStartup((ToolStripMenuItem)s!))
         {
-            Checked = StartWithWindows.IsEnabled,
+            Checked = _startup.IsEnabled,
         };
         _updateItem = new ToolStripMenuItem("Check for updates", null, async (_, _) => await OnUpdateClickedAsync())
         {
@@ -119,13 +112,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
-        var (_, resolution, kbps) = Qualities[_quality];
+        var quality = QualityPresets.All[_quality];
         var options = new CastOptions(
             new SinkConnectionOptions(SinkName, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(20)),
-            resolution,
-            kbps,
+            quality.Resolution,
+            quality.BitrateKbps,
             TimeSpan.FromSeconds(20),
-            OnMessage: entry => _log.Write(Describe(entry)));
+            OnMessage: entry => _log.Write(TranscriptFormatter.Describe(entry)));
         _log.StartAttempt();
         _controller.Start(options);
     }
@@ -139,18 +132,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private static void ToggleStartup(ToolStripMenuItem item)
+    private void ToggleStartup(ToolStripMenuItem item)
     {
         if (item.Checked)
         {
-            StartWithWindows.Disable();
+            _startup.Disable();
         }
         else
         {
-            StartWithWindows.Enable();
+            _startup.Enable(Environment.ProcessPath!);
         }
 
-        item.Checked = StartWithWindows.IsEnabled;
+        item.Checked = _startup.IsEnabled;
     }
 
     private async Task ReportProblemAsync()
@@ -248,17 +241,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void ShowFinished(CastReport report)
     {
         _lastResult = report;
-        _log.Write($"RESULT: {report.Stage}{(report.Detail is null ? string.Empty : " - " + report.Detail)}");
-        var message = report.Stage switch
-        {
-            CastStage.StoppedByUser => null,
-            CastStage.SinkNotFound or CastStage.SinkDidNotConnect or CastStage.WifiDirectConnectFailed =>
-                "Couldn't reach the projector. Put it on its Miracast screen and try again. "
-                + "If it still fails, unplug and replug the USB Wi-Fi adapter, or use Report a problem.",
-            CastStage.StoppedBySink => "The projector ended the cast.",
-            CastStage.LinkLost or CastStage.SinkDisconnected => "The connection to the projector was lost.",
-            _ => $"Casting stopped: {report.Stage}. Use Report a problem to tell us about it.",
-        };
+        _log.Write(CastGuidance.ResultLine(report));
+        var message = CastGuidance.For(report);
 
         if (message is not null && !_exiting)
         {
@@ -289,8 +273,4 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     private static void OpenUrl(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
-
-    private static string Describe(TranscriptEntry entry) =>
-        (entry.Direction == MessageDirection.SourceToSink ? ">>> PC -> projector\n" : "<<< projector -> PC\n")
-        + entry.Message.Serialize().TrimEnd();
 }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Code coverage settings: pass this file to dotnet test with the settings option, collecting "XPlat Code Coverage".
+  Measures production code only. The tray app and the CLI's Program.cs are excluded as composition roots and UI
+  shell: their logic lives in tested classes (QualityPresets, CastGuidance, AttemptLog, CliArguments, ...).
+  Keep the exclusions in step with sonar.coverage.exclusions in .github/workflows/ci.yml.
+-->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>opencover,cobertura</Format>
+          <Include>[Beamly*]*</Include>
+          <Exclude>[*Tests]*</Exclude>
+          <ExcludeByAttribute>GeneratedCodeAttribute,CompilerGeneratedAttribute,ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
+          <ExcludeByFile>**/obj/**,**/*.g.cs,**/Beamly.Tray/**,**/Beamly.Cli/Program.cs</ExcludeByFile>
+          <SkipAutoProps>true</SkipAutoProps>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

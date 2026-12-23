@@ -146,42 +146,56 @@ internal sealed class FfmpegCast : IScreenCast
         }
     }
 
+    /// <summary>
+    /// Asks ffmpeg to finish (stop the audio, close stdin), and kills it if that has not worked within 3 s.
+    /// The graceful part runs on its own task: if ffmpeg has stalled and stopped reading, writes to its stdin block,
+    /// and only killing the process breaks the pipe and releases them.
+    /// </summary>
     public async ValueTask DisposeAsync()
     {
-        _audio?.Dispose();
-        if (!_process.HasExited)
+        if (_process.HasExited)
         {
-            try
-            {
-                if (_audio is null)
-                {
-                    await _process.StandardInput.WriteAsync('q'); // ffmpeg's own "quit" key: flushes and exits cleanly
-                }
-
-                _process.StandardInput.Close(); // with PC sound, stdin is the audio pipe: EOF ends the input
-            }
-            catch (IOException)
-            {
-                // stdin already closed; fall through to kill
-            }
-
-            try
-            {
-                await Completion.WaitAsync(TimeSpan.FromSeconds(3));
-            }
-            catch (TimeoutException)
-            {
-                // ffmpeg did not exit by itself; killed below
-            }
-            if (!_process.HasExited)
-            {
-                _process.Kill(entireProcessTree: true);
-            }
-
-            await Completion;
+            _audio?.Dispose();
+            _process.Dispose();
+            return;
         }
 
+        var graceful = Task.Run(AskToQuitAsync);
+        try
+        {
+            await Task.WhenAll(graceful, Completion).WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        catch (TimeoutException)
+        {
+            // ffmpeg did not finish by itself; killed below
+        }
+
+        if (!_process.HasExited)
+        {
+            _process.Kill(entireProcessTree: true);
+        }
+
+        await Completion;
+        await graceful; // returns once the broken pipe has released any blocked write
         _process.Dispose();
+    }
+
+    private async Task AskToQuitAsync()
+    {
+        _audio?.Dispose();
+        try
+        {
+            if (_audio is null)
+            {
+                await _process.StandardInput.WriteAsync('q'); // ffmpeg's own "quit" key: flushes and exits cleanly
+            }
+
+            _process.StandardInput.Close(); // with PC sound, stdin is the audio pipe: EOF ends the input
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            // stdin already closed or the process was killed; nothing left to ask
+        }
     }
 }
 

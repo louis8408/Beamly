@@ -1,4 +1,5 @@
 using System.Globalization;
+using Beamly.Application.Diagnostics;
 
 namespace Beamly.Tray;
 
@@ -8,9 +9,8 @@ namespace Beamly.Tray;
 /// </summary>
 internal sealed class CastLogFile : IDisposable
 {
-    private const int MaxAttemptLines = 5000;
     private readonly StreamWriter _writer;
-    private readonly List<string> _attempt = [];
+    private readonly AttemptLog _attempt = new();
     private readonly Lock _gate = new();
 
     public CastLogFile()
@@ -22,21 +22,9 @@ internal sealed class CastLogFile : IDisposable
 
     public static string Folder { get; } = Path.Combine(AppInfo.DataFolder, "logs");
 
-    public void StartAttempt()
-    {
-        lock (_gate)
-        {
-            _attempt.Clear();
-        }
-    }
+    public void StartAttempt() => _attempt.StartAttempt();
 
-    public IReadOnlyList<string> AttemptLines()
-    {
-        lock (_gate)
-        {
-            return [.. _attempt];
-        }
-    }
+    public IReadOnlyList<string> AttemptLines() => _attempt.Lines();
 
     public void Write(string text)
     {
@@ -44,11 +32,9 @@ internal sealed class CastLogFile : IDisposable
         lock (_gate)
         {
             _writer.WriteLine(stamped);
-            if (_attempt.Count < MaxAttemptLines)
-            {
-                _attempt.AddRange(stamped.Split('\n').Select(l => l.TrimEnd('\r')));
-            }
         }
+
+        _attempt.Add(stamped);
     }
 
     public void Dispose() => _writer.Dispose();
