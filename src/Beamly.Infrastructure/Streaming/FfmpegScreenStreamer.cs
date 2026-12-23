@@ -165,7 +165,14 @@ internal sealed class FfmpegCast : IScreenCast
                 // stdin already closed; fall through to kill
             }
 
-            await Task.WhenAny(Completion, Task.Delay(TimeSpan.FromSeconds(3)));
+            try
+            {
+                await Completion.WaitAsync(TimeSpan.FromSeconds(3));
+            }
+            catch (TimeoutException)
+            {
+                // ffmpeg did not exit by itself; killed below
+            }
             if (!_process.HasExited)
             {
                 _process.Kill(entireProcessTree: true);

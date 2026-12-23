@@ -57,6 +57,19 @@ public sealed class WfdPlaybackNegotiator(int sessionTimeoutSeconds = 30, TimeSp
     /// Keeps the session alive (M16) and serves sink requests until <paramref name="stopSignal"/> completes
     /// or the sink ends the session; on our stop, triggers TEARDOWN (M5) and answers the sink's M8.
     /// </summary>
+    /// <summary>Waits for the task to finish, but no longer than the limit; its outcome is not observed here.</summary>
+    private static async Task WaitAtMostAsync(Task task, TimeSpan limit)
+    {
+        try
+        {
+            await task.WaitAsync(limit);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or IOException)
+        {
+            // gave up waiting, or the task ended badly; the caller handles the task itself afterwards
+        }
+    }
+
     public async Task<PlaybackOutcome> PlayUntilStoppedAsync(
         WfdControlChannel channel, string sessionId, TimeSpan keepAliveInterval, Task stopSignal, CancellationToken cancellationToken)
     {
@@ -73,7 +86,7 @@ public sealed class WfdPlaybackNegotiator(int sessionTimeoutSeconds = 30, TimeSp
         }
 
         await SendTeardownTriggerAsync(channel, cancellationToken);
-        await Task.WhenAny(reader, Task.Delay(_teardownGrace, CancellationToken.None));
+        await WaitAtMostAsync(reader, _teardownGrace);
         await lifetime.CancelAsync();
         await IgnoreCancellationAsync(keepAlive);
         await IgnoreCancellationAsync(reader);

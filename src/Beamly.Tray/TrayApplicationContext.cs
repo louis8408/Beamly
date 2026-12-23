@@ -159,7 +159,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         _exiting = true;
         _castItem.Enabled = false;
-        await Task.WhenAny(_controller.StopAsync(), Task.Delay(TimeSpan.FromSeconds(8)));
+        try
+        {
+            await _controller.StopAsync().WaitAsync(TimeSpan.FromSeconds(8));
+        }
+        catch (TimeoutException)
+        {
+            // exit anyway; the ffmpeg process tree is killed when the controller is disposed
+        }
         ExitThread();
     }
 
