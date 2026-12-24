@@ -19,13 +19,13 @@ Beamly runs the same negotiation with its own implementation and gets past that 
 - Captures the desktop with Desktop Duplication, encodes H.264 on the GPU (NVENC) or CPU (x264) via ffmpeg,
   and streams MPEG-TS over RTP
 - Captures what the PC is playing (WASAPI loopback) and sends it in the same stream as AAC, so sound stays in sync
-- Tray app: Cast / Stop, quality presets, automatic retries; plus a CLI (`list`, `probe`, `cast`)
+- Tray app: choose your projector from a list, Cast / Stop, quality presets, automatic retries, step-by-step help when a cast fails; plus a CLI (`list`, `probe`, `cast`)
 
 ## Install
 
 Download **Beamly-win-Setup.exe** from the [latest release](https://github.com/louis8408/Beamly/releases/latest) and run it.
 It installs for your user only (no administrator rights), adds a Start menu shortcut, updates itself from GitHub Releases,
-and can be removed from *Settings → Apps*. Beamly lives in the system tray: double-click the projector icon to cast.
+and can be removed from *Settings → Apps*. Beamly lives in the system tray. On first start it asks you to choose your projector: open the projector's Miracast / Screen Mirroring screen and pick it from the list. After that, double-click the tray icon to cast. If a cast fails, Beamly shows what went wrong and what to try next.
 
 The installer is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC": choose
 *More info → Run anyway*.

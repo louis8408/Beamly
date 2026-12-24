@@ -8,7 +8,8 @@ public sealed record SinkConnectionOptions(
     string SinkName,
     TimeSpan DiscoveryDuration,
     TimeSpan SinkConnectTimeout,
-    int RtspPort = WfdInformationElement.DefaultRtspPort);
+    int RtspPort = WfdInformationElement.DefaultRtspPort,
+    Action<WfdSinkInfo>? OnSinkFound = null);
 
 public enum SinkConnectionFailure
 {
@@ -68,6 +69,8 @@ public sealed class SinkSessionOpener(
             {
                 return Failed(SinkConnectionFailure.SinkNotFound, $"No device named like '{options.SinkName}'.", sinks);
             }
+
+            options.OnSinkFound?.Invoke(sink);
 
             // Listen before linking: the sink opens the control channel within about a second of the link coming up.
             listener = listenerFactory.Listen(new IPEndPoint(IPAddress.Any, options.RtspPort));
