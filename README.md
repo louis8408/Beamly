@@ -1,5 +1,10 @@
 # Beamly
 
+[![CI](https://github.com/louis8408/Beamly/actions/workflows/ci.yml/badge.svg)](https://github.com/louis8408/Beamly/actions/workflows/ci.yml)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=louis8408_Beamly&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=louis8408_Beamly)
+[![Latest release](https://img.shields.io/github/v/release/louis8408/Beamly)](https://github.com/louis8408/Beamly/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/louis8408/Beamly)](LICENSE)
+
 **Cast your Windows desktop — with sound — to Miracast-compatible projectors and TVs, even when Windows' own "Connect" (Win+K) fails.**
 
 Beamly implements the Wi-Fi Display (Miracast) *source* protocol itself instead of relying on Windows' built-in
