@@ -105,6 +105,50 @@ public sealed class CastControllerTests
     }
 
     [Fact]
+    public async Task Reports_each_step_with_the_attempt_number()
+    {
+        var finder = new CountingFinder(appearOnCall: 2, Projector);
+        using var controller = Create(finder);
+        var steps = new List<CastProgress>();
+        controller.Progressed += p => { lock (steps) { steps.Add(p); } };
+
+        controller.Start(Options);
+        await WaitForAsync(() => controller.State == CastState.Casting);
+        await controller.StopAsync();
+
+        Assert.Equal(
+            [
+                new CastProgress(CastStep.Searching, 1, 3),
+                new CastProgress(CastStep.Searching, 2, 3),
+                new CastProgress(CastStep.Connecting, 2, 3),
+                new CastProgress(CastStep.Negotiating, 2, 3),
+                new CastProgress(CastStep.Streaming, 2, 3),
+            ],
+            steps);
+    }
+
+    [Fact]
+    public async Task Stopping_while_waiting_to_retry_reports_stopped_by_user_not_the_earlier_failure()
+    {
+        var finder = new CountingFinder();
+        using var controller = new CastController(
+            new CastScreenUseCase(
+                new SinkSessionOpener(new FakeAdvertiser(), finder, new FakeConnector(), new FakeListenerFactory(new FakeSinkConnection())),
+                new WfdSourceNegotiator(),
+                new WfdPlaybackNegotiator(),
+                new FakeScreenStreamer()),
+            maxAttempts: 3,
+            retryDelay: TimeSpan.FromSeconds(30));
+
+        controller.Start(Options);
+        await WaitForAsync(() => finder.Calls == 1);
+        await Task.Delay(50);
+        var report = await controller.StopAsync();
+
+        Assert.Equal(CastStage.StoppedByUser, report!.Stage);
+    }
+
+    [Fact]
     public async Task Stop_when_idle_does_nothing()
     {
         using var controller = Create(new FakeFinder(Projector));

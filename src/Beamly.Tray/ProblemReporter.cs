@@ -7,19 +7,22 @@ using Beamly.Domain.Ports;
 namespace Beamly.Tray;
 
 /// <summary>Saves a redacted report of the last attempt and opens the pre-filled GitHub form next to it.</summary>
-internal sealed class ProblemReporter(ISystemInfoProvider systemInfo, string sinkName)
+internal sealed class ProblemReporter(ISystemInfoProvider systemInfo)
 {
     public static string Folder { get; } = Path.Combine(AppInfo.DataFolder, "reports");
 
-    public async Task<string> ReportAsync(CastReport? lastResult, IReadOnlyList<string> attemptLines)
+    public async Task<string> ReportAsync(string? receiverName, CastReport? lastResult, IReadOnlyList<string> attemptLines)
     {
         var system = await systemInfo.CaptureAsync(CancellationToken.None);
         var privateWords = new Dictionary<string, string>
         {
-            [sinkName] = "<projector name>",
             [Environment.UserName] = "<user>",
             [Environment.MachineName] = "<pc>",
         };
+        if (!string.IsNullOrWhiteSpace(receiverName))
+        {
+            privateWords[receiverName] = "<projector name>";
+        }
 
         var report = ProblemReportBuilder.Build(system, AppInfo.Version, lastResult, attemptLines, privateWords);
         Directory.CreateDirectory(Folder);

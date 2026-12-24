@@ -45,6 +45,25 @@ public sealed class CastScreenUseCaseTests
     }
 
     [Fact]
+    public async Task When_the_projector_is_missing_reports_the_receivers_it_did_see()
+    {
+        var useCase = new CastScreenUseCase(
+            new SinkSessionOpener(
+                new FakeAdvertiser(),
+                new FakeFinder(new WfdSinkInfo("wfd#2", "75\" Crystal UHD", false), new WfdSinkInfo("wfd#3", "Living Room TV", false)),
+                new FakeConnector(),
+                new FakeListenerFactory(new FakeSinkConnection())),
+            new WfdSourceNegotiator(),
+            new WfdPlaybackNegotiator(),
+            new FakeScreenStreamer());
+
+        var report = await useCase.RunAsync(Options, new Progress<string>(), CancellationToken.None);
+
+        Assert.Equal(CastStage.SinkNotFound, report.Stage);
+        Assert.Equal(["75\" Crystal UHD", "Living Room TV"], report.FoundReceivers);
+    }
+
+    [Fact]
     public async Task Stops_and_reports_when_the_wifi_direct_link_drops()
     {
         var streamer = new FakeScreenStreamer();

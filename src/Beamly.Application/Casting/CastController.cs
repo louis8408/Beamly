@@ -30,6 +30,9 @@ public sealed class CastController(CastScreenUseCase useCase, int maxAttempts = 
 
     public event Action<CastReport>? Finished;
 
+    /// <summary>Each step of each attempt: searching, connecting, negotiating, streaming.</summary>
+    public event Action<CastProgress>? Progressed;
+
     /// <summary>Starts casting in the background; returns false if a cast is already running.</summary>
     public bool Start(CastOptions options)
     {
@@ -75,6 +78,7 @@ public sealed class CastController(CastScreenUseCase useCase, int maxAttempts = 
     {
         var report = new CastReport(CastStage.StoppedByUser, null, null, []);
         var progress = new ActionProgress(message => Log?.Invoke(message));
+        var attempt = 1;
         var withState = options with
         {
             OnStreaming = () =>
@@ -82,12 +86,18 @@ public sealed class CastController(CastScreenUseCase useCase, int maxAttempts = 
                 options.OnStreaming?.Invoke();
                 Transition(CastState.Casting, unlessStopping: true);
             },
+            OnStep = step =>
+            {
+                options.OnStep?.Invoke(step);
+                Progressed?.Invoke(new CastProgress(step, attempt, maxAttempts));
+            },
         };
 
         try
         {
-            for (var attempt = 1; attempt <= maxAttempts && !token.IsCancellationRequested; attempt++)
+            for (; attempt <= maxAttempts && !token.IsCancellationRequested; attempt++)
             {
+                Progressed?.Invoke(new CastProgress(CastStep.Searching, attempt, maxAttempts));
                 report = await useCase.RunAsync(withState, progress, token);
                 if (!Retryable.Contains(report.Stage) || attempt == maxAttempts)
                 {
@@ -100,7 +110,8 @@ public sealed class CastController(CastScreenUseCase useCase, int maxAttempts = 
         }
         catch (OperationCanceledException)
         {
-            // stopped by the user while connecting or waiting to retry
+            // stopped by the user while connecting or waiting to retry: an earlier attempt's failure no longer matters
+            report = new CastReport(CastStage.StoppedByUser, null, null, []);
         }
         finally
         {
