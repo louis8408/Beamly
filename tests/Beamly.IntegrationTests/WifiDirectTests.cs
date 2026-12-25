@@ -79,7 +79,7 @@ public sealed class WifiDirectTests
         var sink = sinks.FirstOrDefault(s => s.Name.Contains(name, StringComparison.OrdinalIgnoreCase));
         Assert.True(sink is not null, $"'{name}' was not found. Found: {string.Join(", ", sinks.Select(s => s.Name))}");
 
-        await using IWifiDirectLink link = await new WinRtWifiDirectConnector().ConnectAsync(sink, CancellationToken.None);
+        await using IWifiDirectLink link = await new WinRtWifiDirectConnector().ConnectAsync(sink, LinkOwner.Projector, CancellationToken.None);
 
         Assert.NotEqual(link.LocalAddress, link.RemoteAddress);
         Assert.False(link.Disconnected.IsCompleted);

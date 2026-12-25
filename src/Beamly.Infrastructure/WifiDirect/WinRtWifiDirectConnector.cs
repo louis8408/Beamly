@@ -5,21 +5,39 @@ using Windows.Devices.WiFiDirect;
 
 namespace Beamly.Infrastructure.WifiDirect;
 
-/// <summary>Pairs (push-button) if needed, then opens a Wi-Fi Direct link with this PC as group owner.</summary>
-public sealed class WinRtWifiDirectConnector : IWifiDirectConnector
+/// <summary>
+/// Pairs (push-button) if needed, then opens a Wi-Fi Direct link with the chosen side running the group.
+/// Windows keeps that role in the pairing, so when <paramref name="pairingsFile"/> records that the pairing was
+/// made with the other role, the pairing is removed and made again. Without a file, existing pairings are kept.
+/// </summary>
+public sealed class WinRtWifiDirectConnector(string? pairingsFile = null) : IWifiDirectConnector
 {
-    private const short GroupOwnerIntentAlways = 15;
+    private readonly PairingRoleMemory? _roles = pairingsFile is null ? null : new PairingRoleMemory(pairingsFile);
 
-    public async Task<IWifiDirectLink> ConnectAsync(WfdSinkInfo sink, CancellationToken cancellationToken)
+    private const short GroupOwnerIntentAlways = 15;
+    private const short GroupOwnerIntentNever = 0;
+
+    public async Task<IWifiDirectLink> ConnectAsync(WfdSinkInfo sink, LinkOwner owner, CancellationToken cancellationToken)
     {
-        var parameters = new WiFiDirectConnectionParameters { GroupOwnerIntent = GroupOwnerIntentAlways };
+        var parameters = new WiFiDirectConnectionParameters
+        {
+            GroupOwnerIntent = owner == LinkOwner.ThisPc ? GroupOwnerIntentAlways : GroupOwnerIntentNever,
+        };
         parameters.PreferenceOrderedConfigurationMethods.Clear();
         parameters.PreferenceOrderedConfigurationMethods.Add(WiFiDirectConfigurationMethod.PushButton);
 
         var info = await DeviceInformation.CreateFromIdAsync(sink.Id).AsTask(cancellationToken);
-        if (!info.Pairing.IsPaired)
+        var paired = info.Pairing.IsPaired;
+        if (_roles is not null && PairingRoleMemory.MustPairAgain(paired, _roles.Recall(sink.Id), owner))
+        {
+            await info.Pairing.UnpairAsync().AsTask(cancellationToken);
+            paired = false;
+        }
+
+        if (!paired)
         {
             await PairAsync(info, parameters, cancellationToken);
+            _roles?.Remember(sink.Id, owner);
         }
 
         WiFiDirectDevice? device;

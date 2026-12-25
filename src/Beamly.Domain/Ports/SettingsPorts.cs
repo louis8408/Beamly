@@ -1,7 +1,7 @@
 namespace Beamly.Domain.Ports;
 
-/// <summary>What the user chose last time: the receiver to cast to and the quality preset key.</summary>
-public sealed record UserSettings(string? ReceiverName = null, string? QualityKey = null);
+/// <summary>What the user chose last time: the receiver, the quality preset key and who runs the connection.</summary>
+public sealed record UserSettings(string? ReceiverName = null, string? QualityKey = null, LinkOwner? ConnectionOwner = null);
 
 public interface IUserSettingsStore
 {

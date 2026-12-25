@@ -67,7 +67,8 @@ switch (cli.Command)
         var streamer = new FfmpegScreenStreamer(new FfmpegStreamerOptions(
             Encoder: cli.Encoder,
             Capture: cli.Capture,
-            MonitorIndex: cli.MonitorIndex));
+            MonitorIndex: cli.MonitorIndex,
+            Diagnostics: progress.Report));
         var cast = new CastScreenUseCase(opener, new WfdSourceNegotiator(), new WfdPlaybackNegotiator(), streamer);
         var options = new CastOptions(
             connection,
