@@ -181,6 +181,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             OnMessage: entry => _log.Write(TranscriptFormatter.Describe(entry)),
             Tuning: _settings.Tuning);
         _log.StartAttempt();
+        _advanced.BeginCast();
         _log.Write($"{(Owner == LinkOwner.Projector ? "Connection run by the projector" : "Connection run by this PC")}; {_settings.Tuning ?? new StreamTuning()}.");
         _controller.Start(options);
     }

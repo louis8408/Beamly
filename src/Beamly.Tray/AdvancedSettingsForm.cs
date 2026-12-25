@@ -21,8 +21,8 @@ internal sealed class AdvancedSettingsForm : Form
     private readonly NumericUpDown _maxDelay = Number(StreamTuning.MaxDelayRange.Min, StreamTuning.MaxDelayRange.Max, 50, 0);
     private readonly Label _rating = Ui.Text(NoCast);
     private readonly Label _advice = Ui.Text(string.Empty);
-    private readonly Label _wifi = Ui.Text(string.Empty);
-    private readonly Label _sound = Ui.Text(string.Empty);
+    private readonly DiagnosticsHistory _history = new();
+    private readonly List<MetricChart> _charts = [];
 
     public AdvancedSettingsForm()
     {
@@ -45,11 +45,10 @@ internal sealed class AdvancedSettingsForm : Form
         AcceptButton = save;
         CancelButton = cancel;
 
-        Ui.Layout(
-            this,
+        var settings = Column(
             Ui.Heading("Advanced settings"),
             Ui.Text("Changes apply from the next cast. If the picture breaks up or the sound ticks, change one value at a time "
-                + "and watch the diagnostics below."),
+                + "and watch the diagnostics."),
             Section("Connection"),
             Ui.Row(FlowDirection.TopDown, _projectorRuns, _pcRuns),
             Ui.Text("Which side runs the Wi-Fi Direct connection and picks its channel. Many USB adapters can only use 2.4 GHz "
@@ -59,12 +58,19 @@ internal sealed class AdvancedSettingsForm : Form
                 ("Keyframe size", _keyframeBuffer, "ms of bitrate. Higher is sharper, lower is easier on Wi-Fi. Default 50."),
                 ("Keyframe every", _keyframeInterval, "seconds. Longer blurs less often but recovers from glitches more slowly. Default 1."),
                 ("Send pace", _pace, "times the bitrate. Lower is smoother on Wi-Fi, higher gets keyframes out faster. Default 2."),
-                ("Maximum delay", _maxDelay, "ms. Packets that waited longer are dropped instead of sent late; limits lag. Default 250.")),
-            Section("Diagnostics (this PC's side of the Wi-Fi)"),
+                ("Maximum delay", _maxDelay, "ms. Packets that waited longer are dropped instead of sent late; limits lag. Default 250.")));
+        var diagnostics = Column(
+            Ui.Heading("Diagnostics for this cast"),
             _rating,
             _advice,
-            _wifi,
-            _sound,
+            Charts(MetricGroup.WiFi, "Wi-Fi (this PC's side)"),
+            Charts(MetricGroup.Sound, "Sound"),
+            Ui.Text("Red dots are worth a look. Hover over a chart to see the time and value."));
+        diagnostics.Margin = new Padding(24, 0, 0, 0);
+
+        Ui.Layout(
+            this,
+            Ui.Row(FlowDirection.LeftToRight, settings, diagnostics),
             Ui.Row(FlowDirection.RightToLeft, cancel, save, reset, logs));
     }
 
@@ -85,6 +91,23 @@ internal sealed class AdvancedSettingsForm : Form
         Activate();
     }
 
+    /// <summary>Empties the charts for a new cast; safe to call from any thread.</summary>
+    public void BeginCast()
+    {
+        if (!IsHandleCreated)
+        {
+            return;
+        }
+
+        BeginInvoke(() =>
+        {
+            _history.Clear();
+            _rating.Text = NoCast;
+            _advice.Text = string.Empty;
+            _charts.ForEach(c => c.Invalidate());
+        });
+    }
+
     /// <summary>Shows a report from the running cast; safe to call from any thread.</summary>
     public void ShowReport(StreamReport report)
     {
@@ -95,18 +118,15 @@ internal sealed class AdvancedSettingsForm : Form
 
         BeginInvoke(() =>
         {
-            switch (report)
+            _history.Add(report, DateTime.Now);
+            if (report is WifiSendReport wifi)
             {
-                case WifiSendReport wifi:
-                    var health = StreamHealth.Rate(wifi);
-                    _rating.Text = $"Connection: {health.Label} ({wifi.DropPercent.ToString("F1", CultureInfo.CurrentCulture)}% of packets dropped)";
-                    _advice.Text = health.Advice;
-                    _wifi.Text = wifi.Describe();
-                    break;
-                case SoundReport sound:
-                    _sound.Text = sound.Describe();
-                    break;
+                var health = StreamHealth.Rate(wifi);
+                _rating.Text = $"Connection: {health.Label} ({wifi.DropPercent.ToString("F1", CultureInfo.CurrentCulture)}% of packets dropped)";
+                _advice.Text = health.Advice;
             }
+
+            _charts.ForEach(c => c.Invalidate());
         });
     }
 
@@ -119,6 +139,39 @@ internal sealed class AdvancedSettingsForm : Form
         }
 
         base.OnFormClosing(e);
+    }
+
+    private static TableLayoutPanel Column(params Control[] controls)
+    {
+        var column = new TableLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            MinimumSize = new Size(Ui.TextWidth, 0),
+            Margin = Padding.Empty,
+        };
+        foreach (var control in controls)
+        {
+            column.Controls.Add(control);
+        }
+
+        return column;
+    }
+
+    private GroupBox Charts(MetricGroup group, string title)
+    {
+        var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Fill, Margin = Padding.Empty };
+        foreach (var series in _history.Series.Where(s => s.Group == group))
+        {
+            var chart = new MetricChart(series);
+            _charts.Add(chart);
+            grid.Controls.Add(chart);
+        }
+
+        var box = new GroupBox { Text = title, AutoSize = true, Dock = DockStyle.Fill, Padding = new Padding(8, 4, 0, 0), Margin = new Padding(0, 0, 0, 8) };
+        box.Controls.Add(grid);
+        return box;
     }
 
     private static NumericUpDown Number(decimal min, decimal max, decimal step, int decimals) => new()
