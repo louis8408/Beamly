@@ -8,15 +8,13 @@ namespace Beamly.Infrastructure.Streaming;
 /// </summary>
 internal sealed class AudioStatistics(int bytesPerSecond)
 {
-    /// <summary>Silence this soon after real sound fills a gap in it rather than a quiet PC.</summary>
-    private static readonly TimeSpan PlayingWindow = TimeSpan.FromMilliseconds(250);
-
     /// <summary>Longer waits mean nothing was playing, not that Windows was late.</summary>
     private static readonly TimeSpan QuietPc = TimeSpan.FromSeconds(1);
 
     private TimeSpan _lastReport;
     private TimeSpan? _lastCapture;
     private bool _padding;
+    private TimeSpan _paddingStarted;
     private long _capturedBytes;
     private long _paddedBytes;
     private int _gaps;
@@ -29,6 +27,12 @@ internal sealed class AudioStatistics(int bytesPerSecond)
             _longestWait = now - last;
         }
 
+        // silence that sound came back from within a moment was a hole in the sound, not a quiet PC
+        if (_padding && now - _paddingStarted < QuietPc)
+        {
+            _gaps++;
+        }
+
         _lastCapture = now;
         _capturedBytes += bytes;
         _padding = false;
@@ -36,9 +40,9 @@ internal sealed class AudioStatistics(int bytesPerSecond)
 
     public void Padded(int bytes, TimeSpan now)
     {
-        if (!_padding && _lastCapture is { } last && now - last <= PlayingWindow)
+        if (!_padding)
         {
-            _gaps++;
+            _paddingStarted = now;
         }
 
         _padding = true;

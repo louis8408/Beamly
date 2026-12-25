@@ -55,4 +55,17 @@ public sealed class AudioStatisticsTests
         Assert.Contains("added 0 ms of silence", line, StringComparison.Ordinal);
         Assert.Contains("0 gaps while sound was playing", line, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Does_not_count_the_sound_stopping_as_a_gap()
+    {
+        var stats = new AudioStatistics(BytesPerSecond);
+        stats.Captured(Bytes(20), 0 * Ms);
+        stats.Padded(Bytes(20), 100 * Ms); // the video was paused: silence follows the sound...
+        stats.Padded(Bytes(20), 120 * Ms);
+
+        var line = stats.Report(10_000 * Ms).Describe(); // ...and the sound never came back within a moment
+
+        Assert.Contains("0 gaps while sound was playing", line, StringComparison.Ordinal);
+    }
 }
