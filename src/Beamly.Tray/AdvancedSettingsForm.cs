@@ -60,7 +60,7 @@ internal sealed class AdvancedSettingsForm : Form
                 ("Keyframe every", _keyframeInterval, "seconds. Longer blurs less often but recovers from glitches more slowly. Default 1."),
                 ("Send pace", _pace, "times the bitrate. Lower is smoother on Wi-Fi, higher gets keyframes out faster. Default 2."),
                 ("Maximum delay", _maxDelay, "ms. Packets that waited longer are dropped instead of sent late; limits lag. Default 250."),
-                ("Projector buffer", _projectorBuffer, "ms. Gives the projector time to spare, against blips in the sound; adds this much lag. Default 0.")));
+                ("Projector buffer", _projectorBuffer, "ms. Gives the projector time to spare, against blips in the sound; adds this much lag. Default 30.")));
         var diagnostics = Column(
             Ui.Heading("Diagnostics for this cast"),
             _rating,

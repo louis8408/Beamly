@@ -13,7 +13,7 @@ public sealed class StreamTuningTests
         Assert.Equal(1, tuning.KeyframeIntervalSeconds);
         Assert.Equal(2.0, tuning.PaceMultiplier);
         Assert.Equal(250, tuning.MaxDelayMs);
-        Assert.Equal(0, tuning.ProjectorBufferMs);
+        Assert.Equal(30, tuning.ProjectorBufferMs); // measured: the only value where sound is never late and still one frame per packet
     }
 
     [Fact]

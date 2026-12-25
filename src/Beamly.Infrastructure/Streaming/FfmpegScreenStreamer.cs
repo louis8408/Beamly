@@ -128,6 +128,8 @@ internal static class FfmpegArguments
         [
             "-f", "rtp_mpegts", "-muxdelay", playAhead, "-muxpreload", playAhead,
             "-rtp_muxer_options", "rtpflags=skip_rtcp", // RTCP would be relayed onto the projector's video port
+            // one sound frame per packet: bundling them made sound arrive after its play time (measured), heard as blips
+            "-mpegts_muxer_options", "pes_payload_size=0",
             string.Create(inv, $"udp://{relay.Address}:{relay.Port}?pkt_size=1328"),
         ];
 

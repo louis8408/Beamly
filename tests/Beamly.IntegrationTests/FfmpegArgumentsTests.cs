@@ -47,6 +47,14 @@ public sealed class FfmpegArgumentsTests
         Assert.Equal("rtp_mpegts", args[args.LastIndexOf("-f") + 1]);
     }
 
+    /// <summary>
+    /// ffmpeg holds sound frames back to fill bigger packets; measured on the RTP output, sound then arrived on
+    /// average 5 ms (at worst 21 ms) after its play time, heard as blips. One frame per packet is never late.
+    /// </summary>
+    [Fact]
+    public void Sends_each_sound_frame_in_its_own_packet_so_none_arrives_late() =>
+        Assert.Equal("pes_payload_size=0", ValueAfter(Build(12000), "-mpegts_muxer_options"));
+
     [Fact]
     public void Sends_no_rtcp_reports_because_they_would_be_relayed_to_the_video_port()
     {

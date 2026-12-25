@@ -17,9 +17,12 @@ public sealed record ScreenStreamRequest(IPAddress Destination, int RtpPort, Wfd
 /// <param name="KeyframeIntervalSeconds">How often a whole picture is sent: longer blurs less often but recovers from loss more slowly.</param>
 /// <param name="PaceMultiplier">The fastest the relay sends, as a multiple of the bitrate.</param>
 /// <param name="MaxDelayMs">Packets that waited longer than this are dropped instead of sent late.</param>
-/// <param name="ProjectorBufferMs">How far ahead of playback the stream is timed, so packets held up on the way still play on time; adds this much lag.</param>
+/// <param name="ProjectorBufferMs">
+/// How far ahead of playback the stream is timed; adds this much lag. Sound reaches ffmpeg ~13 ms behind the video,
+/// so with 0 every sound frame arrived after its play time (blips); from 50 ffmpeg bundles sound frames again.
+/// </param>
 public sealed record StreamTuning(
-    int KeyframeBufferMs = 50, int KeyframeIntervalSeconds = 1, double PaceMultiplier = 2.0, int MaxDelayMs = 250, int ProjectorBufferMs = 0)
+    int KeyframeBufferMs = 50, int KeyframeIntervalSeconds = 1, double PaceMultiplier = 2.0, int MaxDelayMs = 250, int ProjectorBufferMs = 30)
 {
     public static readonly (int Min, int Max) KeyframeBufferRange = (20, 1000);
     public static readonly (int Min, int Max) KeyframeIntervalRange = (1, 10);
