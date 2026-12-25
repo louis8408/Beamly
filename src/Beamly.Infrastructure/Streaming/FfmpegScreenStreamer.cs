@@ -73,7 +73,7 @@ public sealed class FfmpegScreenStreamer(FfmpegStreamerOptions options) : IScree
         LoopbackAudioPump? audio = null;
         if (options.SystemAudio)
         {
-            audio = new LoopbackAudioPump(process.StandardInput.BaseStream);
+            audio = new LoopbackAudioPump(process.StandardInput.BaseStream, options.Diagnostics);
             audio.Start();
         }
 

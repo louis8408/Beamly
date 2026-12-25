@@ -16,18 +16,24 @@ internal sealed class LoopbackAudioPump : IDisposable
     private const int BytesPerSecond = SampleRate * BlockAlign;
     private static readonly TimeSpan Slack = TimeSpan.FromMilliseconds(60);
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(20);
+    private static readonly TimeSpan ReportEvery = TimeSpan.FromSeconds(10);
 
     private readonly Stream _sink;
     private readonly WasapiRecorder _capture;
     private readonly Stopwatch _clock = new();
     private readonly Lock _gate = new();
     private readonly Timer _silenceTimer;
+    private readonly AudioStatistics _stats = new(BytesPerSecond);
+    private readonly Action<string>? _report;
+    private TimeSpan _lastReport;
     private long _bytesWritten;
     private bool _stopped;
 
-    public LoopbackAudioPump(Stream sink)
+    /// <param name="report">Gets a line every 10 s about captured sound and added silence.</param>
+    public LoopbackAudioPump(Stream sink, Action<string>? report = null)
     {
         _sink = sink;
+        _report = report;
         _capture = new WasapiRecorderBuilder()
             .WithLoopbackCapture()
             .WithFormat(new WaveFormat(SampleRate, 16, Channels))
@@ -58,13 +64,27 @@ internal sealed class LoopbackAudioPump : IDisposable
 
     private void PadSilence()
     {
+        string? report = null;
         lock (_gate)
         {
-            var needed = SilencePadding.BytesNeeded(_clock.Elapsed, _bytesWritten, BytesPerSecond, BlockAlign, Slack);
+            var now = _clock.Elapsed;
+            var needed = SilencePadding.BytesNeeded(now, _bytesWritten, BytesPerSecond, BlockAlign, Slack);
             if (needed > 0)
             {
+                _stats.Padded(needed, now);
                 WriteLocked(new byte[needed]);
             }
+
+            if (_report is not null && now - _lastReport >= ReportEvery)
+            {
+                report = _stats.Report(now);
+                _lastReport = now;
+            }
+        }
+
+        if (report is not null)
+        {
+            _report!(report); // outside the lock: the log write must not hold up the sound
         }
     }
 
@@ -72,6 +92,7 @@ internal sealed class LoopbackAudioPump : IDisposable
     {
         lock (_gate)
         {
+            _stats.Captured(buffer.Length, _clock.Elapsed);
             WriteLocked(buffer);
         }
     }
