@@ -23,14 +23,14 @@ public enum CaptureMethod
     Gdigrab,
 }
 
-/// <param name="Diagnostics">Gets a line every 10 s while casting about what reached the Wi-Fi and what was dropped.</param>
+/// <param name="Diagnostics">Gets reports every 10 s while casting: what reached the Wi-Fi, what was dropped, and the sound capture.</param>
 public sealed record FfmpegStreamerOptions(
     string? FfmpegPath = null,
     VideoEncoder Encoder = VideoEncoder.Nvenc,
     CaptureMethod Capture = CaptureMethod.Ddagrab,
     int MonitorIndex = 0,
     bool SystemAudio = true,
-    Action<string>? Diagnostics = null);
+    Action<StreamReport>? Diagnostics = null);
 
 /// <summary>Captures the desktop, encodes H.264 + AAC, and sends MPEG-TS over RTP with ffmpeg.</summary>
 public sealed class FfmpegScreenStreamer(FfmpegStreamerOptions options) : IScreenStreamer

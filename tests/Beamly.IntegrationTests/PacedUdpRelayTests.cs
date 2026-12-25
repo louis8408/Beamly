@@ -44,7 +44,7 @@ public sealed class PacedUdpRelayTests
         using var receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
         var reports = new System.Collections.Concurrent.ConcurrentQueue<string>();
         await using var relay = PacedUdpRelay.Start(
-            (IPEndPoint)receiver.Client.LocalEndPoint!, bitsPerSecond: 50_000_000, reports.Enqueue, reportEvery: TimeSpan.FromSeconds(1));
+            (IPEndPoint)receiver.Client.LocalEndPoint!, bitsPerSecond: 50_000_000, r => reports.Enqueue(r.Describe()), reportEvery: TimeSpan.FromSeconds(1));
         using var sender = new UdpClient();
 
         for (var i = 0; i < 20; i++)

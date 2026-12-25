@@ -75,7 +75,10 @@ replugging a USB Wi-Fi adapter resets Windows' Wi-Fi Direct state.
   - Plug the USB Wi-Fi adapter into a port on the back of the PC. Front-panel and USB 3 ports can interfere with 2.4 GHz.
   - Try the other option under **Connection** in the tray menu. By default the projector runs the Wi-Fi Direct
     connection and picks its channel; many USB adapters can only run it on 2.4 GHz themselves.
-  - The log (tray menu → Open logs folder) shows a "Wi-Fi sender" line every 10 s. "dropped N late" means the Wi-Fi could not keep up.
+  - **Advanced settings...** in the tray menu shows live diagnostics while casting (packets dropped, sound gaps) and
+    lets you tune keyframe size and interval, send pace and maximum delay. Change one value at a time.
+  - The log (tray menu → Open logs folder) has the same numbers every 10 s. "dropped N late" means the Wi-Fi could
+    not keep up; "gaps while sound was playing" means Windows delivered sound late.
 - **Copy-protected video**: browser playback may show black unless hardware acceleration is turned off in the
   browser's settings. Beamly does not bypass copy protection.
 

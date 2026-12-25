@@ -1,4 +1,4 @@
-using System.Globalization;
+using Beamly.Domain.Ports;
 
 namespace Beamly.Infrastructure.Streaming;
 
@@ -45,17 +45,15 @@ internal sealed class AudioStatistics(int bytesPerSecond)
         _paddedBytes += bytes;
     }
 
-    public string Report(TimeSpan now)
+    public SoundReport Report(TimeSpan now)
     {
-        var line = string.Create(
-            CultureInfo.InvariantCulture,
-            $"Sound, last {(now - _lastReport).TotalSeconds:F0} s: captured {Milliseconds(_capturedBytes)} ms of sound, added {Milliseconds(_paddedBytes)} ms of silence ({_gaps} gaps while sound was playing), longest wait for Windows {_longestWait.TotalMilliseconds:F0} ms.");
+        var report = new SoundReport((now - _lastReport).TotalSeconds, Milliseconds(_capturedBytes), Milliseconds(_paddedBytes), _gaps, _longestWait.TotalMilliseconds);
         _lastReport = now;
         _capturedBytes = 0;
         _paddedBytes = 0;
         _gaps = 0;
         _longestWait = TimeSpan.Zero;
-        return line;
+        return report;
     }
 
     private long Milliseconds(long bytes) => bytes * 1000 / bytesPerSecond;

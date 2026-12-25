@@ -68,7 +68,7 @@ switch (cli.Command)
             Encoder: cli.Encoder,
             Capture: cli.Capture,
             MonitorIndex: cli.MonitorIndex,
-            Diagnostics: progress.Report));
+            Diagnostics: report => progress.Report(report.Describe())));
         var cast = new CastScreenUseCase(opener, new WfdSourceNegotiator(), new WfdPlaybackNegotiator(), streamer);
         var options = new CastOptions(
             connection,

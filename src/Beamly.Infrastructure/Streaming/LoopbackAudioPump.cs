@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Beamly.Domain.Ports;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
@@ -24,13 +25,13 @@ internal sealed class LoopbackAudioPump : IDisposable
     private readonly Lock _gate = new();
     private readonly Timer _silenceTimer;
     private readonly AudioStatistics _stats = new(BytesPerSecond);
-    private readonly Action<string>? _report;
+    private readonly Action<StreamReport>? _report;
     private TimeSpan _lastReport;
     private long _bytesWritten;
     private bool _stopped;
 
     /// <param name="report">Gets a line every 10 s about captured sound and added silence.</param>
-    public LoopbackAudioPump(Stream sink, Action<string>? report = null)
+    public LoopbackAudioPump(Stream sink, Action<StreamReport>? report = null)
     {
         _sink = sink;
         _report = report;
@@ -64,7 +65,7 @@ internal sealed class LoopbackAudioPump : IDisposable
 
     private void PadSilence()
     {
-        string? report = null;
+        SoundReport? report = null;
         lock (_gate)
         {
             var now = _clock.Elapsed;
