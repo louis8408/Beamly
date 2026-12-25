@@ -21,6 +21,14 @@ public sealed class FfmpegArgumentsTests
                 new IPEndPoint(IPAddress.Loopback, 50123)),
         ];
 
+    private static List<string> Build(int kbps, StreamTuning tuning) =>
+        [
+            .. FfmpegArguments.Build(
+                new ScreenStreamRequest(IPAddress.Parse("192.168.137.247"), 1010, FullHd60, kbps, tuning),
+                new FfmpegStreamerOptions(),
+                new IPEndPoint(IPAddress.Loopback, 50123)),
+        ];
+
     private static string ValueAfter(List<string> args, string option) => args[args.IndexOf(option) + 1];
 
     [Fact]
@@ -62,4 +70,17 @@ public sealed class FfmpegArgumentsTests
     [InlineData(4000, "200k")]
     public void Limits_the_encoder_buffer_to_a_twentieth_of_a_second_so_keyframes_stay_small(int kbps, string bufsize) =>
         Assert.Equal(bufsize, ValueAfter(Build(kbps), "-bufsize"));
+
+    [Fact]
+    public void Sizes_the_encoder_buffer_from_the_tuned_keyframe_size() =>
+        Assert.Equal("960k", ValueAfter(Build(12000, new StreamTuning(KeyframeBufferMs: 80)), "-bufsize"));
+
+    [Fact]
+    public void Sends_a_keyframe_every_tuned_number_of_seconds() =>
+        Assert.Equal("180", ValueAfter(Build(12000, new StreamTuning(KeyframeIntervalSeconds: 3)), "-g"));
+
+    [Fact]
+    public void Paces_the_relay_at_the_tuned_multiple_of_the_bitrate() =>
+        Assert.Equal(36_000_000, FfmpegScreenStreamer.PacedBitsPerSecond(
+            new ScreenStreamRequest(IPAddress.Loopback, 1010, FullHd60, 12000, new StreamTuning(PaceMultiplier: 3))));
 }

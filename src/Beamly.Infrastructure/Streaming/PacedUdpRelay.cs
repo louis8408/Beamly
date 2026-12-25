@@ -15,7 +15,7 @@ internal sealed class PacedUdpRelay : IAsyncDisposable
 {
     /// <summary>Windows wakes a sleeping thread about every 16 ms, so each burst covers 20 ms of the rate.</summary>
     private const double BurstSeconds = 0.02;
-    private static readonly TimeSpan MaxDelay = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan DefaultMaxDelay = TimeSpan.FromMilliseconds(250);
 
     private readonly Socket _inbound;
     private readonly Socket _outbound;
@@ -36,13 +36,13 @@ internal sealed class PacedUdpRelay : IAsyncDisposable
     private int _sendErrors;
     private string? _lastSendError;
 
-    private PacedUdpRelay(IPEndPoint destination, long bitsPerSecond, Action<string>? report, TimeSpan reportEvery)
+    private PacedUdpRelay(IPEndPoint destination, long bitsPerSecond, Action<string>? report, TimeSpan reportEvery, TimeSpan maxDelay)
     {
         _destination = destination;
         _report = report;
         _reportEvery = reportEvery;
         var bytesPerSecond = bitsPerSecond / 8;
-        _queue = new PacedSendQueue(bytesPerSecond, (int)(bytesPerSecond * BurstSeconds), MaxDelay);
+        _queue = new PacedSendQueue(bytesPerSecond, (int)(bytesPerSecond * BurstSeconds), maxDelay);
 
         _inbound = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { ReceiveBufferSize = 8 << 20 };
         _inbound.Bind(new IPEndPoint(IPAddress.Loopback, 0));
@@ -71,9 +71,11 @@ internal sealed class PacedUdpRelay : IAsyncDisposable
     /// <summary>
     /// Starts relaying to <paramref name="destination"/>. Every <paramref name="reportEvery"/> (default 10 s),
     /// <paramref name="report"/> gets a line saying what was sent, dropped as too late, and failed to send.
+    /// Packets that waited longer than <paramref name="maxDelay"/> (default 250 ms) are dropped.
     /// </summary>
-    public static PacedUdpRelay Start(IPEndPoint destination, long bitsPerSecond, Action<string>? report = null, TimeSpan? reportEvery = null) =>
-        new(destination, bitsPerSecond, report, reportEvery ?? TimeSpan.FromSeconds(10));
+    public static PacedUdpRelay Start(
+        IPEndPoint destination, long bitsPerSecond, Action<string>? report = null, TimeSpan? reportEvery = null, TimeSpan? maxDelay = null) =>
+        new(destination, bitsPerSecond, report, reportEvery ?? TimeSpan.FromSeconds(10), maxDelay ?? DefaultMaxDelay);
 
     public async ValueTask DisposeAsync()
     {
@@ -161,6 +163,8 @@ internal sealed class PacedUdpRelay : IAsyncDisposable
         }
     }
 
+    private double DropPercent(long dropped) => dropped == 0 ? 0 : 100.0 * dropped / (dropped + _sentPackets);
+
     /// <summary>Runs on the sender thread, which owns the send counters.</summary>
     private void ReportIfDue()
     {
@@ -184,7 +188,7 @@ internal sealed class PacedUdpRelay : IAsyncDisposable
         var errors = _sendErrors == 0 ? "0 send errors" : $"{_sendErrors} send errors ({_lastSendError})";
         _report(string.Create(
             CultureInfo.InvariantCulture,
-            $"Wi-Fi sender, last {seconds:F0} s: sent {_sentPackets} packets ({_sentBytes * 8 / seconds / 1_000_000:F1} Mbps), dropped {dropped} late, {errors}, longest wait {longestWait.TotalMilliseconds:F0} ms."));
+            $"Wi-Fi sender, last {seconds:F0} s: sent {_sentPackets} packets ({_sentBytes * 8 / seconds / 1_000_000:F1} Mbps), dropped {dropped} late ({DropPercent(dropped):F1}%), {errors}, longest wait {longestWait.TotalMilliseconds:F0} ms."));
         _lastReport = now;
         _sentPackets = 0;
         _sentBytes = 0;

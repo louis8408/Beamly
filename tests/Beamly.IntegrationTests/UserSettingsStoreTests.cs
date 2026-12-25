@@ -45,4 +45,13 @@ public sealed class UserSettingsStoreTests : IDisposable
 
         Assert.Equal(LinkOwner.ThisPc, new JsonUserSettingsStore(FilePath).Load().ConnectionOwner);
     }
+
+    [Fact]
+    public void Saves_and_loads_the_stream_tuning()
+    {
+        var tuning = new StreamTuning(KeyframeBufferMs: 80, KeyframeIntervalSeconds: 2, PaceMultiplier: 2.5, MaxDelayMs: 400);
+        new JsonUserSettingsStore(FilePath).Save(new UserSettings(Tuning: tuning));
+
+        Assert.Equal(tuning, new JsonUserSettingsStore(FilePath).Load().Tuning);
+    }
 }

@@ -45,6 +45,29 @@ public sealed class CastScreenUseCaseTests
     }
 
     [Fact]
+    public async Task Hands_the_users_tuning_to_the_streamer()
+    {
+        var streamer = new FakeScreenStreamer();
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        var tuning = new StreamTuning(KeyframeBufferMs: 80, KeyframeIntervalSeconds: 2, PaceMultiplier: 3, MaxDelayMs: 400);
+
+        await Create(new FakeConnector(), streamer).RunAsync(Options with { Tuning = tuning }, new Progress<string>(), stop.Token);
+
+        Assert.Equal(tuning, streamer.Started!.Tuning);
+    }
+
+    [Fact]
+    public async Task Uses_the_default_tuning_when_none_is_given()
+    {
+        var streamer = new FakeScreenStreamer();
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+
+        await Create(new FakeConnector(), streamer).RunAsync(Options, new Progress<string>(), stop.Token);
+
+        Assert.Equal(new StreamTuning(), streamer.Started!.Tuning);
+    }
+
+    [Fact]
     public async Task Lets_the_projector_run_the_wifi_direct_connection_by_default()
     {
         var connector = new FakeConnector();

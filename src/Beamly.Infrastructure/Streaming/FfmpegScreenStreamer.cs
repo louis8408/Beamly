@@ -35,15 +35,17 @@ public sealed record FfmpegStreamerOptions(
 /// <summary>Captures the desktop, encodes H.264 + AAC, and sends MPEG-TS over RTP with ffmpeg.</summary>
 public sealed class FfmpegScreenStreamer(FfmpegStreamerOptions options) : IScreenStreamer
 {
-    /// <summary>Forward at up to twice the video bitrate, so keyframes still leave quickly.</summary>
-    private const int PaceMultiplier = 2;
+    /// <summary>The relay forwards at up to this rate (by default twice the bitrate), so keyframes still leave quickly.</summary>
+    internal static long PacedBitsPerSecond(ScreenStreamRequest request) =>
+        (long)(request.BitrateKbps * 1000L * request.Tuning.PaceMultiplier);
 
     public async Task<IScreenCast> StartAsync(ScreenStreamRequest request, CancellationToken cancellationToken)
     {
         var ffmpeg = FfmpegLocator.Find(options.FfmpegPath)
             ?? throw new FileNotFoundException("ffmpeg.exe was not found. Install it with: winget install Gyan.FFmpeg");
 
-        var relay = PacedUdpRelay.Start(new IPEndPoint(request.Destination, request.RtpPort), request.BitrateKbps * 1000L * PaceMultiplier, options.Diagnostics);
+        var relay = PacedUdpRelay.Start(new IPEndPoint(request.Destination, request.RtpPort), PacedBitsPerSecond(request), options.Diagnostics,
+            maxDelay: TimeSpan.FromMilliseconds(request.Tuning.MaxDelayMs));
         try
         {
             return StartFfmpeg(ffmpeg, request, relay);
@@ -93,9 +95,11 @@ internal static class FfmpegArguments
         var inv = CultureInfo.InvariantCulture;
         var fps = f.FramesPerSecond.ToString(inv);
         var kbps = request.BitrateKbps.ToString(inv) + "k";
-        // A twentieth of a second of encoder buffer keeps keyframes to ~60 KB (measured; 1/30 s blurred them on the projector); a 1 s buffer let one keyframe
-        // leave as ~360 packets in 10 ms, which Wi-Fi drops (and the sound packets with it).
-        var bufsize = (request.BitrateKbps / 20).ToString(inv) + "k";
+        // The default 50 ms of encoder buffer keeps keyframes to ~60 KB (measured; 33 ms blurred them on the projector);
+        // a 1 s buffer let one keyframe leave as ~360 packets in 10 ms, which Wi-Fi drops (and the sound packets with it).
+        var tuning = request.Tuning;
+        var bufsize = (request.BitrateKbps * tuning.KeyframeBufferMs / 1000).ToString(inv) + "k";
+        var gop = (f.FramesPerSecond * tuning.KeyframeIntervalSeconds).ToString(inv);
         var fit = string.Create(inv, $"scale={f.Width}:{f.Height}:force_original_aspect_ratio=decrease,pad={f.Width}:{f.Height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p");
 
         string[] common = ["-hide_banner", "-loglevel", "warning", "-nostats"];
@@ -114,7 +118,7 @@ internal static class FfmpegArguments
         string[] rate =
         [
             "-profile:v", "baseline", "-level:v", f.EncoderLevel,
-            "-b:v", kbps, "-maxrate", kbps, "-bufsize", bufsize, "-g", fps, "-bf", "0",
+            "-b:v", kbps, "-maxrate", kbps, "-bufsize", bufsize, "-g", gop, "-bf", "0",
         ];
         string[] audio = ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"];
         // 7 TS packets (1316 bytes) + 12-byte RTP header per datagram, as Miracast sinks expect.
