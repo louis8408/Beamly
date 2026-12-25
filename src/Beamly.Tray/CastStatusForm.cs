@@ -39,11 +39,11 @@ internal sealed class CastStatusForm : Form
     public event Action? ReportRequested;
 
     /// <param name="bringToFront">Show the window even if the user closed it; otherwise only update it.</param>
-    public void ShowProgress(string receiverName, string text, bool bringToFront)
+    public void ShowProgress(string receiverName, string text, string tip, bool bringToFront)
     {
         _title.Text = $"Casting to {receiverName}";
         _summary.Text = text;
-        _steps.Text = "Keep the projector on its Miracast / Screen Mirroring screen. You can close this window; Beamly keeps going.";
+        _steps.Text = tip;
         SetMode(busy: true);
         _found.Visible = false;
         if (bringToFront)

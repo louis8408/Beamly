@@ -172,7 +172,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         var receiver = Receiver;
         var quality = QualityPresets.All[_quality];
-        _status.ShowProgress(receiver, CastProgressText.Describe(new CastProgress(CastStep.Searching, 1, MaxAttempts), receiver), bringToFront: true);
+        var searching = new CastProgress(CastStep.Searching, 1, MaxAttempts);
+        _status.ShowProgress(receiver, CastProgressText.Describe(searching, receiver), CastProgressText.Tip(searching), bringToFront: true);
         var options = new CastOptions(
             new SinkConnectionOptions(receiver, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(20), Owner: Owner),
             quality.Resolution,
@@ -400,7 +401,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
-        _status.ShowProgress(Receiver, CastProgressText.Describe(progress, Receiver), bringToFront: false);
+        _status.ShowProgress(Receiver, CastProgressText.Describe(progress, Receiver), CastProgressText.Tip(progress), bringToFront: false);
     }
 
     private void ShowFinished(CastReport report)

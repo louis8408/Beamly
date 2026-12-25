@@ -82,8 +82,12 @@ replugging a USB Wi-Fi adapter resets Windows' Wi-Fi Direct state.
     and lets you tune keyframe size and interval, send pace, maximum delay and projector buffer. Change one value at a time.
   - The log (tray menu → Open logs folder) has the same numbers every 10 s. "dropped N late" means the Wi-Fi could
     not keep up; "gaps while sound was playing" means Windows delivered sound late.
-- **Copy-protected video**: browser playback may show black unless hardware acceleration is turned off in the
-  browser's settings. Beamly does not bypass copy protection.
+- **Video in a browser shows black** (e.g. streaming sites): turn off hardware acceleration and restart the browser.
+  Beamly shows this tip in its status window while casting. Beamly does not bypass copy protection.
+  - Chrome: Settings → System → *Use graphics acceleration when available*
+  - Edge: Settings → System and performance → *Use graphics acceleration when available*
+  - Firefox: Settings → General → Performance → untick *Use recommended performance settings*, then
+    *Use hardware acceleration when available*
 
 ## Architecture
 

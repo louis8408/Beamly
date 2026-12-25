@@ -23,3 +23,24 @@ public sealed class CastProgressTextTests
     public void Describes_each_step(CastStep step, string expected) =>
         Assert.Equal(expected, CastProgressText.Describe(new CastProgress(step, 1, 3), Receiver));
 }
+
+public sealed class CastTipsTests
+{
+    [Fact]
+    public void While_casting_explains_how_to_get_browser_video_to_show()
+    {
+        var tip = CastProgressText.Tip(new CastProgress(CastStep.Streaming, 1, 3));
+
+        Assert.Contains("hardware acceleration", tip, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Chrome", tip, StringComparison.Ordinal);
+        Assert.Contains("Edge", tip, StringComparison.Ordinal);
+        Assert.Contains("Firefox", tip, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(CastStep.Searching)]
+    [InlineData(CastStep.Connecting)]
+    [InlineData(CastStep.Negotiating)]
+    public void While_connecting_asks_to_keep_the_projector_on_its_cast_screen(CastStep step) =>
+        Assert.Contains("Miracast", CastProgressText.Tip(new CastProgress(step, 1, 3)), StringComparison.Ordinal);
+}
