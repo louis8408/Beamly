@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
 using Beamly.Domain.Ports;
 
 namespace Beamly.Infrastructure.Streaming;
@@ -22,21 +23,40 @@ public enum CaptureMethod
     Gdigrab,
 }
 
+/// <param name="Diagnostics">Gets a line every 10 s while casting about what reached the Wi-Fi and what was dropped.</param>
 public sealed record FfmpegStreamerOptions(
     string? FfmpegPath = null,
     VideoEncoder Encoder = VideoEncoder.Nvenc,
     CaptureMethod Capture = CaptureMethod.Ddagrab,
     int MonitorIndex = 0,
-    bool SystemAudio = true);
+    bool SystemAudio = true,
+    Action<string>? Diagnostics = null);
 
 /// <summary>Captures the desktop, encodes H.264 + AAC, and sends MPEG-TS over RTP with ffmpeg.</summary>
 public sealed class FfmpegScreenStreamer(FfmpegStreamerOptions options) : IScreenStreamer
 {
-    public Task<IScreenCast> StartAsync(ScreenStreamRequest request, CancellationToken cancellationToken)
+    /// <summary>Forward at up to twice the video bitrate, so keyframes still leave quickly.</summary>
+    private const int PaceMultiplier = 2;
+
+    public async Task<IScreenCast> StartAsync(ScreenStreamRequest request, CancellationToken cancellationToken)
     {
         var ffmpeg = FfmpegLocator.Find(options.FfmpegPath)
             ?? throw new FileNotFoundException("ffmpeg.exe was not found. Install it with: winget install Gyan.FFmpeg");
 
+        var relay = PacedUdpRelay.Start(new IPEndPoint(request.Destination, request.RtpPort), request.BitrateKbps * 1000L * PaceMultiplier, options.Diagnostics);
+        try
+        {
+            return StartFfmpeg(ffmpeg, request, relay);
+        }
+        catch
+        {
+            await relay.DisposeAsync();
+            throw;
+        }
+    }
+
+    private FfmpegCast StartFfmpeg(string ffmpeg, ScreenStreamRequest request, PacedUdpRelay relay)
+    {
         var startInfo = new ProcessStartInfo(ffmpeg)
         {
             UseShellExecute = false,
@@ -44,7 +64,7 @@ public sealed class FfmpegScreenStreamer(FfmpegStreamerOptions options) : IScree
             RedirectStandardInput = true,
             RedirectStandardError = true,
         };
-        foreach (var argument in FfmpegArguments.Build(request, options))
+        foreach (var argument in FfmpegArguments.Build(request, options, relay.ListenEndPoint))
         {
             startInfo.ArgumentList.Add(argument);
         }
@@ -60,18 +80,22 @@ public sealed class FfmpegScreenStreamer(FfmpegStreamerOptions options) : IScree
         var description = string.Create(
             CultureInfo.InvariantCulture,
             $"{options.Capture} -> {options.Encoder}, {(options.SystemAudio ? "PC sound" : "silent")}, {request.Format.Width}x{request.Format.Height}@{request.Format.FramesPerSecond}, {request.BitrateKbps} kbps -> {request.Destination}:{request.RtpPort}");
-        return Task.FromResult<IScreenCast>(new FfmpegCast(process, audio, description));
+        return new FfmpegCast(process, audio, relay, description);
     }
 }
 
 internal static class FfmpegArguments
 {
-    public static IEnumerable<string> Build(ScreenStreamRequest request, FfmpegStreamerOptions options)
+    /// <param name="relay">The local <see cref="PacedUdpRelay"/> that forwards the stream to the projector.</param>
+    public static IEnumerable<string> Build(ScreenStreamRequest request, FfmpegStreamerOptions options, IPEndPoint relay)
     {
         var f = request.Format;
         var inv = CultureInfo.InvariantCulture;
         var fps = f.FramesPerSecond.ToString(inv);
         var kbps = request.BitrateKbps.ToString(inv) + "k";
+        // A twentieth of a second of encoder buffer keeps keyframes to ~60 KB (measured; 1/30 s blurred them on the projector); a 1 s buffer let one keyframe
+        // leave as ~360 packets in 10 ms, which Wi-Fi drops (and the sound packets with it).
+        var bufsize = (request.BitrateKbps / 20).ToString(inv) + "k";
         var fit = string.Create(inv, $"scale={f.Width}:{f.Height}:force_original_aspect_ratio=decrease,pad={f.Width}:{f.Height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p");
 
         string[] common = ["-hide_banner", "-loglevel", "warning", "-nostats"];
@@ -82,17 +106,25 @@ internal static class FfmpegArguments
             ? ["-f", "s16le", "-ar", LoopbackAudioPump.SampleRate.ToString(inv), "-ac", LoopbackAudioPump.Channels.ToString(inv), "-i", "pipe:0"]
             : ["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000"];
         string[] filter = ["-map", "0:v", "-map", "1:a", "-vf", options.Capture == CaptureMethod.Ddagrab ? "hwdownload,format=bgra," + fit : fit];
+        // Whole keyframes: this projector's decoder shows a blocky, slowly-filling picture with intra
+        // refresh, so the keyframes are kept small with the encoder buffer above instead.
         string[] video = options.Encoder == VideoEncoder.Nvenc
             ? ["-c:v", "h264_nvenc", "-preset", "p1", "-tune", "ull", "-rc", "cbr", "-zerolatency", "1", "-forced-idr", "1"]
             : ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-x264-params", "repeat-headers=1"];
         string[] rate =
         [
             "-profile:v", "baseline", "-level:v", f.EncoderLevel,
-            "-b:v", kbps, "-maxrate", kbps, "-bufsize", kbps, "-g", fps, "-bf", "0",
+            "-b:v", kbps, "-maxrate", kbps, "-bufsize", bufsize, "-g", fps, "-bf", "0",
         ];
         string[] audio = ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"];
         // 7 TS packets (1316 bytes) + 12-byte RTP header per datagram, as Miracast sinks expect.
-        string[] output = ["-f", "rtp_mpegts", "-muxdelay", "0", "-muxpreload", "0", string.Create(inv, $"rtp://{request.Destination}:{request.RtpPort}?pkt_size=1328")];
+        // Plain udp:// to the local relay, which paces it to the projector; the payload is still RTP.
+        string[] output =
+        [
+            "-f", "rtp_mpegts", "-muxdelay", "0", "-muxpreload", "0",
+            "-rtp_muxer_options", "rtpflags=skip_rtcp", // RTCP would be relayed onto the projector's video port
+            string.Create(inv, $"udp://{relay.Address}:{relay.Port}?pkt_size=1328"),
+        ];
 
         return [.. common, .. capture, .. audioInput, .. filter, .. video, .. rate, .. audio, .. output];
     }
@@ -103,13 +135,15 @@ internal sealed class FfmpegCast : IScreenCast
     private const int KeptErrorLines = 15;
     private readonly Process _process;
     private readonly LoopbackAudioPump? _audio;
+    private readonly PacedUdpRelay _relay;
     private readonly Queue<string> _errors = new();
     private readonly Lock _gate = new();
 
-    public FfmpegCast(Process process, LoopbackAudioPump? audio, string description)
+    public FfmpegCast(Process process, LoopbackAudioPump? audio, PacedUdpRelay relay, string description)
     {
         _process = process;
         _audio = audio;
+        _relay = relay;
         Description = description;
         _process.ErrorDataReceived += (_, e) =>
         {
@@ -157,6 +191,7 @@ internal sealed class FfmpegCast : IScreenCast
         {
             _audio?.Dispose();
             _process.Dispose();
+            await _relay.DisposeAsync();
             return;
         }
 
@@ -178,6 +213,7 @@ internal sealed class FfmpegCast : IScreenCast
         await Completion;
         await graceful; // returns once the broken pipe has released any blocked write
         _process.Dispose();
+        await _relay.DisposeAsync();
     }
 
     private async Task AskToQuitAsync()

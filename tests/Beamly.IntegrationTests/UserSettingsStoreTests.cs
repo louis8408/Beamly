@@ -37,4 +37,12 @@ public sealed class UserSettingsStoreTests : IDisposable
 
         Assert.Equal(new UserSettings(), new JsonUserSettingsStore(FilePath).Load());
     }
+
+    [Fact]
+    public void Saves_and_loads_who_runs_the_connection()
+    {
+        new JsonUserSettingsStore(FilePath).Save(new UserSettings("Bedroom Elfin Flip", ConnectionOwner: LinkOwner.ThisPc));
+
+        Assert.Equal(LinkOwner.ThisPc, new JsonUserSettingsStore(FilePath).Load().ConnectionOwner);
+    }
 }

@@ -30,6 +30,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly NotifyIcon _tray;
     private readonly ToolStripMenuItem _castItem;
     private readonly ToolStripMenuItem _qualityMenu;
+    private readonly ToolStripMenuItem _ownerMenu;
     private readonly ToolStripMenuItem _chooseItem;
     private readonly ToolStripMenuItem _updateItem;
     private readonly SynchronizationContext _ui;
@@ -42,9 +43,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     public TrayApplicationContext()
     {
         var opener = new SinkSessionOpener(
-            new WinRtWfdSourceAdvertiser(), new WinRtWifiDirectSinkFinder(), new WinRtWifiDirectConnector(), new TcpRtspListenerFactory());
+            new WinRtWfdSourceAdvertiser(), new WinRtWifiDirectSinkFinder(), new WinRtWifiDirectConnector(Path.Combine(AppInfo.DataFolder, "pairings.json")), new TcpRtspListenerFactory());
         var useCase = new CastScreenUseCase(
-            opener, new WfdSourceNegotiator(), new WfdPlaybackNegotiator(), new FfmpegScreenStreamer(new FfmpegStreamerOptions()));
+            opener, new WfdSourceNegotiator(), new WfdPlaybackNegotiator(), new FfmpegScreenStreamer(new FfmpegStreamerOptions(Diagnostics: _log.Write)));
         _controller = new CastController(useCase, MaxAttempts);
         _settings = _settingsStore.Load();
         var savedQuality = _settings.QualityKey is null ? null : QualityPresets.Find(_settings.QualityKey);
@@ -63,6 +64,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 new ToolStripMenuItem(QualityPresets.All[i].Label, null, (_, _) => SelectQuality(index)) { Checked = i == _quality });
         }
 
+        _ownerMenu = new ToolStripMenuItem("Connection");
+        _ownerMenu.DropDownItems.Add(new ToolStripMenuItem("Projector runs it (recommended)", null, (_, _) => SelectOwner(LinkOwner.Projector)) { Tag = LinkOwner.Projector });
+        _ownerMenu.DropDownItems.Add(new ToolStripMenuItem("This PC runs it", null, (_, _) => SelectOwner(LinkOwner.ThisPc)) { Tag = LinkOwner.ThisPc });
+        _ownerMenu.ToolTipText = "Which side runs the Wi-Fi Direct connection and picks its channel. Try the other one if the picture breaks up.";
+        CheckOwner();
+
         var startup = new ToolStripMenuItem("Start with Windows", null, (s, _) => ToggleStartup((ToolStripMenuItem)s!))
         {
             Checked = _startup.IsEnabled,
@@ -77,6 +84,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_chooseItem);
         menu.Items.Add(_qualityMenu);
+        menu.Items.Add(_ownerMenu);
         menu.Items.Add(startup);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Report a problem...", null, async (_, _) => await ReportProblemAsync()));
@@ -160,12 +168,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var quality = QualityPresets.All[_quality];
         _status.ShowProgress(receiver, CastProgressText.Describe(new CastProgress(CastStep.Searching, 1, MaxAttempts), receiver), bringToFront: true);
         var options = new CastOptions(
-            new SinkConnectionOptions(receiver, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(20)),
+            new SinkConnectionOptions(receiver, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(20), Owner: Owner),
             quality.Resolution,
             quality.BitrateKbps,
             TimeSpan.FromSeconds(20),
             OnMessage: entry => _log.Write(TranscriptFormatter.Describe(entry)));
         _log.StartAttempt();
+        _log.Write(Owner == LinkOwner.Projector ? "Connection run by the projector." : "Connection run by this PC.");
         _controller.Start(options);
     }
 
@@ -227,6 +236,22 @@ internal sealed class TrayApplicationContext : ApplicationContext
         for (var i = 0; i < _qualityMenu.DropDownItems.Count; i++)
         {
             ((ToolStripMenuItem)_qualityMenu.DropDownItems[i]).Checked = i == index;
+        }
+    }
+
+    private LinkOwner Owner => _settings.ConnectionOwner ?? LinkOwner.Projector;
+
+    private void SelectOwner(LinkOwner owner)
+    {
+        SaveSettings(_settings with { ConnectionOwner = owner });
+        CheckOwner();
+    }
+
+    private void CheckOwner()
+    {
+        foreach (ToolStripMenuItem item in _ownerMenu.DropDownItems)
+        {
+            item.Checked = (LinkOwner)item.Tag! == Owner;
         }
     }
 
@@ -332,6 +357,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         };
         _castItem.Enabled = state != CastState.Stopping;
         _qualityMenu.Enabled = state == CastState.Idle;
+        _ownerMenu.Enabled = state == CastState.Idle;
         _chooseItem.Enabled = state == CastState.Idle;
 
         if (state == CastState.Casting)

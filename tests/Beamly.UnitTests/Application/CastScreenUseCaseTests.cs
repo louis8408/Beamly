@@ -45,6 +45,29 @@ public sealed class CastScreenUseCaseTests
     }
 
     [Fact]
+    public async Task Lets_the_projector_run_the_wifi_direct_connection_by_default()
+    {
+        var connector = new FakeConnector();
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+
+        await Create(connector, new FakeScreenStreamer()).RunAsync(Options, new Progress<string>(), stop.Token);
+
+        Assert.Equal(LinkOwner.Projector, connector.RequestedOwner);
+    }
+
+    [Fact]
+    public async Task Lets_this_pc_run_the_connection_when_chosen()
+    {
+        var connector = new FakeConnector();
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        var options = Options with { Connection = Options.Connection with { Owner = LinkOwner.ThisPc } };
+
+        await Create(connector, new FakeScreenStreamer()).RunAsync(options, new Progress<string>(), stop.Token);
+
+        Assert.Equal(LinkOwner.ThisPc, connector.RequestedOwner);
+    }
+
+    [Fact]
     public async Task When_the_projector_is_missing_reports_the_receivers_it_did_see()
     {
         var useCase = new CastScreenUseCase(

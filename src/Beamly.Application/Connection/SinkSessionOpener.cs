@@ -9,7 +9,8 @@ public sealed record SinkConnectionOptions(
     TimeSpan DiscoveryDuration,
     TimeSpan SinkConnectTimeout,
     int RtspPort = WfdInformationElement.DefaultRtspPort,
-    Action<WfdSinkInfo>? OnSinkFound = null);
+    Action<WfdSinkInfo>? OnSinkFound = null,
+    LinkOwner Owner = LinkOwner.Projector);
 
 public enum SinkConnectionFailure
 {
@@ -77,7 +78,7 @@ public sealed class SinkSessionOpener(
             progress.Report($"Listening for the sink on TCP {listener.LocalEndPoint}.");
 
             progress.Report($"Connecting to '{sink.Name}' over Wi-Fi Direct...");
-            link = await connector.ConnectAsync(sink, cancellationToken);
+            link = await connector.ConnectAsync(sink, options.Owner, cancellationToken);
             progress.Report($"Wi-Fi Direct link up: us {link.LocalAddress}, sink {link.RemoteAddress}.");
 
             var connection = await AcceptAsync(listener, options.SinkConnectTimeout, cancellationToken);

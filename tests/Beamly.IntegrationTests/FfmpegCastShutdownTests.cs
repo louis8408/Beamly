@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using Beamly.Infrastructure.Streaming;
 
 namespace Beamly.IntegrationTests;
@@ -24,7 +25,8 @@ public sealed class FfmpegCastShutdownTests
         })!;
         var audio = new LoopbackAudioPump(process.StandardInput.BaseStream);
         audio.Start();
-        var cast = new FfmpegCast(process, audio, "stalled encoder");
+        var relay = PacedUdpRelay.Start(new IPEndPoint(IPAddress.Loopback, 9), bitsPerSecond: 1_000_000);
+        var cast = new FfmpegCast(process, audio, relay, "stalled encoder");
         await Task.Delay(TimeSpan.FromSeconds(2)); // silence padding alone fills the pipe in well under a second
 
         var stopping = Stopwatch.StartNew();

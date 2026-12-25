@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Beamly.Domain.Ports;
 
 namespace Beamly.Infrastructure.Settings;
@@ -6,7 +7,7 @@ namespace Beamly.Infrastructure.Settings;
 /// <summary>Keeps the user's settings in a small JSON file.</summary>
 public sealed class JsonUserSettingsStore(string filePath) : IUserSettingsStore
 {
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     public UserSettings Load()
     {

@@ -32,9 +32,19 @@ public interface IWifiDirectLink : IAsyncDisposable
     Task Disconnected { get; }
 }
 
+/// <summary>Which side runs the Wi-Fi Direct group, and so picks its radio channel.</summary>
+public enum LinkOwner
+{
+    /// <summary>The projector runs the group; on the Elfin Flip this gave a cleaner picture.</summary>
+    Projector,
+
+    /// <summary>This PC runs the group; many USB adapters can only do that on 2.4 GHz.</summary>
+    ThisPc,
+}
+
 public interface IWifiDirectConnector
 {
-    Task<IWifiDirectLink> ConnectAsync(WfdSinkInfo sink, CancellationToken cancellationToken);
+    Task<IWifiDirectLink> ConnectAsync(WfdSinkInfo sink, LinkOwner owner, CancellationToken cancellationToken);
 }
 
 public sealed class WifiDirectException : Exception

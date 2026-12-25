@@ -35,10 +35,13 @@ internal sealed class FakeConnector(Exception? failWith = null) : IWifiDirectCon
 
     public WfdSinkInfo? ConnectedTo { get; private set; }
 
+    public LinkOwner? RequestedOwner { get; private set; }
+
     public bool LinkDisposed { get; private set; }
 
-    public Task<IWifiDirectLink> ConnectAsync(WfdSinkInfo sink, CancellationToken cancellationToken)
+    public Task<IWifiDirectLink> ConnectAsync(WfdSinkInfo sink, LinkOwner owner, CancellationToken cancellationToken)
     {
+        RequestedOwner = owner;
         if (failWith is not null)
         {
             throw failWith;
