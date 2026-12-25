@@ -100,6 +100,7 @@ internal static class FfmpegArguments
         var tuning = request.Tuning;
         var bufsize = (request.BitrateKbps * tuning.KeyframeBufferMs / 1000).ToString(inv) + "k";
         var gop = (f.FramesPerSecond * tuning.KeyframeIntervalSeconds).ToString(inv);
+        var playAhead = (tuning.ProjectorBufferMs / 1000.0).ToString("0.###", inv);
         var fit = string.Create(inv, $"scale={f.Width}:{f.Height}:force_original_aspect_ratio=decrease,pad={f.Width}:{f.Height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p");
 
         string[] common = ["-hide_banner", "-loglevel", "warning", "-nostats"];
@@ -125,7 +126,7 @@ internal static class FfmpegArguments
         // Plain udp:// to the local relay, which paces it to the projector; the payload is still RTP.
         string[] output =
         [
-            "-f", "rtp_mpegts", "-muxdelay", "0", "-muxpreload", "0",
+            "-f", "rtp_mpegts", "-muxdelay", playAhead, "-muxpreload", playAhead,
             "-rtp_muxer_options", "rtpflags=skip_rtcp", // RTCP would be relayed onto the projector's video port
             string.Create(inv, $"udp://{relay.Address}:{relay.Port}?pkt_size=1328"),
         ];

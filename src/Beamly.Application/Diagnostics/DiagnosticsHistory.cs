@@ -17,8 +17,9 @@ public sealed class MetricSeries
     private readonly Func<double, bool> _worthALook;
     private MetricPoint[]? _snapshot;
 
-    internal MetricSeries(MetricGroup group, string name, string unit, Func<double, bool> worthALook)
+    internal MetricSeries(MetricGroup group, string name, string unit, double minimumAxisTop, Func<double, bool> worthALook)
     {
+        MinimumAxisTop = minimumAxisTop;
         Group = group;
         Name = name;
         Unit = unit;
@@ -30,6 +31,9 @@ public sealed class MetricSeries
     public string Name { get; }
 
     public string Unit { get; }
+
+    /// <summary>The chart's y axis reaches at least this high, so normal wobble (10 vs 11 ms) looks flat.</summary>
+    public double MinimumAxisTop { get; }
 
     public IReadOnlyList<MetricPoint> Points => _snapshot ??= [.. _points];
 
@@ -63,14 +67,14 @@ public sealed class DiagnosticsHistory
     /// <summary>Six hours of 10-second reports.</summary>
     public const int MaxPoints = 6 * 360;
 
-    private readonly MetricSeries _sent = new(MetricGroup.WiFi, "Sent", "Mbps", _ => false);
-    private readonly MetricSeries _dropped = new(MetricGroup.WiFi, "Dropped late", "%", v => v >= 0.5);
-    private readonly MetricSeries _errors = new(MetricGroup.WiFi, "Send errors", "", v => v > 0);
-    private readonly MetricSeries _wifiWait = new(MetricGroup.WiFi, "Longest wait", "ms", v => v >= 200);
-    private readonly MetricSeries _captured = new(MetricGroup.Sound, "Sound captured", "ms", _ => false);
-    private readonly MetricSeries _silence = new(MetricGroup.Sound, "Silence added", "ms", _ => false);
-    private readonly MetricSeries _gaps = new(MetricGroup.Sound, "Gaps while playing", "", v => v > 0);
-    private readonly MetricSeries _soundWait = new(MetricGroup.Sound, "Longest wait for Windows", "ms", v => v >= 60);
+    private readonly MetricSeries _sent = new(MetricGroup.WiFi, "Sent", "Mbps", 1, _ => false);
+    private readonly MetricSeries _dropped = new(MetricGroup.WiFi, "Dropped late", "%", 1, v => v >= 0.5);
+    private readonly MetricSeries _errors = new(MetricGroup.WiFi, "Send errors", "", 1, v => v > 0);
+    private readonly MetricSeries _wifiWait = new(MetricGroup.WiFi, "Longest wait", "ms", 300, v => v >= 200);
+    private readonly MetricSeries _captured = new(MetricGroup.Sound, "Sound captured", "ms", 10_000, _ => false);
+    private readonly MetricSeries _silence = new(MetricGroup.Sound, "Silence added", "ms", 1000, _ => false);
+    private readonly MetricSeries _gaps = new(MetricGroup.Sound, "Gaps while playing", "", 1, v => v > 0);
+    private readonly MetricSeries _soundWait = new(MetricGroup.Sound, "Longest wait for Windows", "ms", 100, v => v >= 60);
 
     public DiagnosticsHistory()
     {

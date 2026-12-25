@@ -80,4 +80,13 @@ public sealed class DiagnosticsHistoryTests
         Assert.Equal(DiagnosticsHistory.MaxPoints, sent.Count);
         Assert.Equal(10, sent[0].Value); // the oldest ones went first
     }
+
+    [Theory]
+    [InlineData("Longest wait for Windows", 100)] // 10 vs 11 ms must not look like spikes
+    [InlineData("Longest wait", 300)]
+    [InlineData("Sound captured", 10_000)]
+    [InlineData("Dropped late", 1)]
+    [InlineData("Gaps while playing", 1)]
+    public void Scales_each_chart_so_normal_values_look_flat(string series, double minimumTop) =>
+        Assert.Equal(minimumTop, new DiagnosticsHistory().Find(series).MinimumAxisTop);
 }

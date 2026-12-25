@@ -13,6 +13,14 @@ public sealed class StreamTuningTests
         Assert.Equal(1, tuning.KeyframeIntervalSeconds);
         Assert.Equal(2.0, tuning.PaceMultiplier);
         Assert.Equal(250, tuning.MaxDelayMs);
+        Assert.Equal(0, tuning.ProjectorBufferMs);
+    }
+
+    [Fact]
+    public void Keeps_the_projector_buffer_within_its_range()
+    {
+        Assert.Equal(StreamTuning.ProjectorBufferRange.Max, new StreamTuning(ProjectorBufferMs: 10_000).Normalized().ProjectorBufferMs);
+        Assert.Equal(StreamTuning.ProjectorBufferRange.Min, new StreamTuning(ProjectorBufferMs: -5).Normalized().ProjectorBufferMs);
     }
 
     [Fact]
@@ -28,5 +36,5 @@ public sealed class StreamTuningTests
 
     [Fact]
     public void Keeps_values_that_are_in_range() =>
-        Assert.Equal(new StreamTuning(100, 2, 3.0, 500), new StreamTuning(100, 2, 3.0, 500).Normalized());
+        Assert.Equal(new StreamTuning(100, 2, 3.0, 500, 150), new StreamTuning(100, 2, 3.0, 500, 150).Normalized());
 }

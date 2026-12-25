@@ -19,6 +19,7 @@ internal sealed class AdvancedSettingsForm : Form
     private readonly NumericUpDown _keyframeInterval = Number(StreamTuning.KeyframeIntervalRange.Min, StreamTuning.KeyframeIntervalRange.Max, 1, 0);
     private readonly NumericUpDown _pace = Number((decimal)StreamTuning.PaceRange.Min, (decimal)StreamTuning.PaceRange.Max, 0.1m, 1);
     private readonly NumericUpDown _maxDelay = Number(StreamTuning.MaxDelayRange.Min, StreamTuning.MaxDelayRange.Max, 50, 0);
+    private readonly NumericUpDown _projectorBuffer = Number(StreamTuning.ProjectorBufferRange.Min, StreamTuning.ProjectorBufferRange.Max, 50, 0);
     private readonly Label _rating = Ui.Text(NoCast);
     private readonly Label _advice = Ui.Text(string.Empty);
     private readonly DiagnosticsHistory _history = new();
@@ -58,7 +59,8 @@ internal sealed class AdvancedSettingsForm : Form
                 ("Keyframe size", _keyframeBuffer, "ms of bitrate. Higher is sharper, lower is easier on Wi-Fi. Default 50."),
                 ("Keyframe every", _keyframeInterval, "seconds. Longer blurs less often but recovers from glitches more slowly. Default 1."),
                 ("Send pace", _pace, "times the bitrate. Lower is smoother on Wi-Fi, higher gets keyframes out faster. Default 2."),
-                ("Maximum delay", _maxDelay, "ms. Packets that waited longer are dropped instead of sent late; limits lag. Default 250.")));
+                ("Maximum delay", _maxDelay, "ms. Packets that waited longer are dropped instead of sent late; limits lag. Default 250."),
+                ("Projector buffer", _projectorBuffer, "ms. Gives the projector time to spare, against blips in the sound; adds this much lag. Default 0.")));
         var diagnostics = Column(
             Ui.Heading("Diagnostics for this cast"),
             _rating,
@@ -213,11 +215,13 @@ internal sealed class AdvancedSettingsForm : Form
         _keyframeInterval.Value = t.KeyframeIntervalSeconds;
         _pace.Value = (decimal)t.PaceMultiplier;
         _maxDelay.Value = t.MaxDelayMs;
+        _projectorBuffer.Value = t.ProjectorBufferMs;
     }
 
     private StreamTuning Tuning() => new(
         (int)_keyframeBuffer.Value,
         (int)_keyframeInterval.Value,
         (double)_pace.Value,
-        (int)_maxDelay.Value);
+        (int)_maxDelay.Value,
+        (int)_projectorBuffer.Value);
 }

@@ -121,8 +121,8 @@ internal sealed class MetricChart : Control
     private static string Format(double value) =>
         value.ToString(Math.Abs(value) >= 100 || Math.Abs(value - Math.Round(value)) < 0.05 ? "F0" : "F1", CultureInfo.CurrentCulture);
 
-    /// <summary>The top of the y axis: a little above the highest value, and at least 1 so a flat zero line sits at the bottom.</summary>
-    private static double AxisTop(IReadOnlyList<MetricPoint> points) => Math.Max(1, points.Max(p => p.Value) * 1.15);
+    /// <summary>The top of the y axis: a little above the highest value, and at least the series' minimum so normal wobble looks flat.</summary>
+    private double AxisTop(IReadOnlyList<MetricPoint> points) => Math.Max(_series.MinimumAxisTop, points.Max(p => p.Value) * 1.15);
 
     private static PointF Spot(Rectangle plot, IReadOnlyList<MetricPoint> points, int index, double top)
     {

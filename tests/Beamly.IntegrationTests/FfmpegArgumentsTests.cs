@@ -75,6 +75,18 @@ public sealed class FfmpegArgumentsTests
     public void Sizes_the_encoder_buffer_from_the_tuned_keyframe_size() =>
         Assert.Equal("960k", ValueAfter(Build(12000, new StreamTuning(KeyframeBufferMs: 80)), "-bufsize"));
 
+    [Theory]
+    [InlineData(0, "0")]
+    [InlineData(100, "0.1")]
+    [InlineData(250, "0.25")]
+    public void Gives_the_projector_the_tuned_playback_buffer(int bufferMs, string seconds)
+    {
+        var args = Build(12000, new StreamTuning(ProjectorBufferMs: bufferMs));
+
+        Assert.Equal(seconds, ValueAfter(args, "-muxdelay"));
+        Assert.Equal(seconds, ValueAfter(args, "-muxpreload"));
+    }
+
     [Fact]
     public void Sends_a_keyframe_every_tuned_number_of_seconds() =>
         Assert.Equal("180", ValueAfter(Build(12000, new StreamTuning(KeyframeIntervalSeconds: 3)), "-g"));

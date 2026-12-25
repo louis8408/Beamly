@@ -17,18 +17,22 @@ public sealed record ScreenStreamRequest(IPAddress Destination, int RtpPort, Wfd
 /// <param name="KeyframeIntervalSeconds">How often a whole picture is sent: longer blurs less often but recovers from loss more slowly.</param>
 /// <param name="PaceMultiplier">The fastest the relay sends, as a multiple of the bitrate.</param>
 /// <param name="MaxDelayMs">Packets that waited longer than this are dropped instead of sent late.</param>
-public sealed record StreamTuning(int KeyframeBufferMs = 50, int KeyframeIntervalSeconds = 1, double PaceMultiplier = 2.0, int MaxDelayMs = 250)
+/// <param name="ProjectorBufferMs">How far ahead of playback the stream is timed, so packets held up on the way still play on time; adds this much lag.</param>
+public sealed record StreamTuning(
+    int KeyframeBufferMs = 50, int KeyframeIntervalSeconds = 1, double PaceMultiplier = 2.0, int MaxDelayMs = 250, int ProjectorBufferMs = 0)
 {
     public static readonly (int Min, int Max) KeyframeBufferRange = (20, 1000);
     public static readonly (int Min, int Max) KeyframeIntervalRange = (1, 10);
     public static readonly (double Min, double Max) PaceRange = (1.2, 5.0);
     public static readonly (int Min, int Max) MaxDelayRange = (100, 2000);
+    public static readonly (int Min, int Max) ProjectorBufferRange = (0, 500);
 
     public StreamTuning Normalized() => new(
         Math.Clamp(KeyframeBufferMs, KeyframeBufferRange.Min, KeyframeBufferRange.Max),
         Math.Clamp(KeyframeIntervalSeconds, KeyframeIntervalRange.Min, KeyframeIntervalRange.Max),
         Math.Clamp(PaceMultiplier, PaceRange.Min, PaceRange.Max),
-        Math.Clamp(MaxDelayMs, MaxDelayRange.Min, MaxDelayRange.Max));
+        Math.Clamp(MaxDelayMs, MaxDelayRange.Min, MaxDelayRange.Max),
+        Math.Clamp(ProjectorBufferMs, ProjectorBufferRange.Min, ProjectorBufferRange.Max));
 }
 
 /// <summary>A running capture + encode + send pipeline; disposing it stops the stream.</summary>
