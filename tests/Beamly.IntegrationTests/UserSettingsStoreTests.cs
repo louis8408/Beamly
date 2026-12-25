@@ -49,7 +49,7 @@ public sealed class UserSettingsStoreTests : IDisposable
     [Fact]
     public void Saves_and_loads_the_stream_tuning()
     {
-        var tuning = new StreamTuning(KeyframeBufferMs: 80, KeyframeIntervalSeconds: 2, PaceMultiplier: 2.5, MaxDelayMs: 400);
+        var tuning = new StreamTuning(KeyframeBufferMs: 80, KeyframeIntervalSeconds: 2, PaceMultiplier: 2.5, MaxDelayMs: 400, Picture: PictureFit.Fill);
         new JsonUserSettingsStore(FilePath).Save(new UserSettings(Tuning: tuning));
 
         Assert.Equal(tuning, new JsonUserSettingsStore(FilePath).Load().Tuning);

@@ -10,6 +10,19 @@ public sealed record ScreenStreamRequest(IPAddress Destination, int RtpPort, Wfd
     public StreamTuning Tuning { get; init; } = (Tuning ?? new StreamTuning()).Normalized();
 }
 
+/// <summary>How the desktop is shaped to the projector's picture when their shapes differ.</summary>
+public enum PictureFit
+{
+    /// <summary>The whole desktop, with black bars where the shapes differ.</summary>
+    Fit,
+
+    /// <summary>Fills the projector and cuts off what sticks out; on a wide screen, full-screen video fills it exactly.</summary>
+    Fill,
+
+    /// <summary>The whole desktop, squashed or stretched to the projector's shape.</summary>
+    Stretch,
+}
+
 /// <summary>
 /// The advanced streaming settings a user can adjust. The defaults are what worked best on the Elfin Flip.
 /// </summary>
@@ -21,8 +34,14 @@ public sealed record ScreenStreamRequest(IPAddress Destination, int RtpPort, Wfd
 /// How far ahead of playback the stream is timed; adds this much lag. Sound reaches ffmpeg ~13 ms behind the video,
 /// so with 0 every sound frame arrived after its play time (blips); from 50 ffmpeg bundles sound frames again.
 /// </param>
+/// <param name="Picture">How a desktop of another shape (e.g. a 21:9 ultrawide) is fitted to the projector's 16:9 picture.</param>
 public sealed record StreamTuning(
-    int KeyframeBufferMs = 50, int KeyframeIntervalSeconds = 1, double PaceMultiplier = 2.0, int MaxDelayMs = 250, int ProjectorBufferMs = 30)
+    int KeyframeBufferMs = 50,
+    int KeyframeIntervalSeconds = 1,
+    double PaceMultiplier = 2.0,
+    int MaxDelayMs = 250,
+    int ProjectorBufferMs = 30,
+    PictureFit Picture = PictureFit.Fit)
 {
     public static readonly (int Min, int Max) KeyframeBufferRange = (20, 1000);
     public static readonly (int Min, int Max) KeyframeIntervalRange = (1, 10);
@@ -35,7 +54,8 @@ public sealed record StreamTuning(
         Math.Clamp(KeyframeIntervalSeconds, KeyframeIntervalRange.Min, KeyframeIntervalRange.Max),
         Math.Clamp(PaceMultiplier, PaceRange.Min, PaceRange.Max),
         Math.Clamp(MaxDelayMs, MaxDelayRange.Min, MaxDelayRange.Max),
-        Math.Clamp(ProjectorBufferMs, ProjectorBufferRange.Min, ProjectorBufferRange.Max));
+        Math.Clamp(ProjectorBufferMs, ProjectorBufferRange.Min, ProjectorBufferRange.Max),
+        Enum.IsDefined(Picture) ? Picture : PictureFit.Fit);
 }
 
 /// <summary>A running capture + encode + send pipeline; disposing it stops the stream.</summary>

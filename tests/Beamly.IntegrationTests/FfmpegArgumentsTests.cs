@@ -95,6 +95,13 @@ public sealed class FfmpegArgumentsTests
         Assert.Equal(seconds, ValueAfter(args, "-muxpreload"));
     }
 
+    [Theory]
+    [InlineData(PictureFit.Fit, "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2,format=yuv420p")]
+    [InlineData(PictureFit.Fill, "scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080,format=yuv420p")]
+    [InlineData(PictureFit.Stretch, "scale=1920:1080,setsar=1,format=yuv420p")]
+    public void Shapes_the_picture_as_chosen(PictureFit fit, string filter) =>
+        Assert.EndsWith(filter, ValueAfter(Build(12000, new StreamTuning(Picture: fit)), "-vf"), StringComparison.Ordinal);
+
     [Fact]
     public void Sends_a_keyframe_every_tuned_number_of_seconds() =>
         Assert.Equal("180", ValueAfter(Build(12000, new StreamTuning(KeyframeIntervalSeconds: 3)), "-g"));

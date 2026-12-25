@@ -89,6 +89,13 @@ public sealed class FfmpegScreenStreamer(FfmpegStreamerOptions options) : IScree
 internal static class FfmpegArguments
 {
     /// <param name="relay">The local <see cref="PacedUdpRelay"/> that forwards the stream to the projector.</param>
+    private static string Shape(int width, int height, PictureFit picture) => picture switch
+    {
+        PictureFit.Fill => string.Create(CultureInfo.InvariantCulture, $"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"),
+        PictureFit.Stretch => string.Create(CultureInfo.InvariantCulture, $"scale={width}:{height},setsar=1"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"),
+    };
+
     public static IEnumerable<string> Build(ScreenStreamRequest request, FfmpegStreamerOptions options, IPEndPoint relay)
     {
         var f = request.Format;
@@ -101,7 +108,7 @@ internal static class FfmpegArguments
         var bufsize = (request.BitrateKbps * tuning.KeyframeBufferMs / 1000).ToString(inv) + "k";
         var gop = (f.FramesPerSecond * tuning.KeyframeIntervalSeconds).ToString(inv);
         var playAhead = (tuning.ProjectorBufferMs / 1000.0).ToString("0.###", inv);
-        var fit = string.Create(inv, $"scale={f.Width}:{f.Height}:force_original_aspect_ratio=decrease,pad={f.Width}:{f.Height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p");
+        var fit = Shape(f.Width, f.Height, request.Tuning.Picture) + ",format=yuv420p";
 
         string[] common = ["-hide_banner", "-loglevel", "warning", "-nostats"];
         string[] capture = options.Capture == CaptureMethod.Ddagrab

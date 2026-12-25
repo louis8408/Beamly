@@ -19,6 +19,7 @@ internal sealed class AdvancedSettingsForm : Form
     private readonly NumericUpDown _keyframeInterval = Number(StreamTuning.KeyframeIntervalRange.Min, StreamTuning.KeyframeIntervalRange.Max, 1, 0);
     private readonly NumericUpDown _pace = Number((decimal)StreamTuning.PaceRange.Min, (decimal)StreamTuning.PaceRange.Max, 0.1m, 1);
     private readonly NumericUpDown _maxDelay = Number(StreamTuning.MaxDelayRange.Min, StreamTuning.MaxDelayRange.Max, 50, 0);
+    private readonly ComboBox _picture = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
     private readonly NumericUpDown _projectorBuffer = Number(StreamTuning.ProjectorBufferRange.Min, StreamTuning.ProjectorBufferRange.Max, 50, 0);
     private readonly Label _rating = Ui.Text(NoCast);
     private readonly Label _advice = Ui.Text(string.Empty);
@@ -28,6 +29,7 @@ internal sealed class AdvancedSettingsForm : Form
     public AdvancedSettingsForm()
     {
         Ui.StyleDialog(this, "Beamly - Advanced settings");
+        _picture.Items.AddRange(["Fit (whole desktop, black bars)", "Fill (whole projector, cuts off the sides)", "Stretch (whole desktop, squashed)"]);
         TopMost = false; // stays open next to the cast; the user brings it forward from the tray menu
         _rating.Font = new Font(_rating.Font, FontStyle.Bold);
 
@@ -54,6 +56,11 @@ internal sealed class AdvancedSettingsForm : Form
             Ui.Row(FlowDirection.TopDown, _projectorRuns, _pcRuns),
             Ui.Text("Which side runs the Wi-Fi Direct connection and picks its channel. Many USB adapters can only use 2.4 GHz "
                 + "when the PC runs it. Beamly pairs again by itself when you change this."),
+            Section("Picture"),
+            _picture,
+            Ui.Text("Fit shows the whole desktop with black bars if your screen has another shape than the projector "
+                + "(e.g. an ultrawide). Fill uses the whole projector and cuts off the sides: best for full-screen video. "
+                + "Stretch squashes the whole desktop to fit."),
             Section("Streaming"),
             Grid(
                 ("Keyframe size", _keyframeBuffer, "ms of bitrate. Higher is sharper, lower is easier on Wi-Fi. Default 50."),
@@ -216,6 +223,7 @@ internal sealed class AdvancedSettingsForm : Form
         _pace.Value = (decimal)t.PaceMultiplier;
         _maxDelay.Value = t.MaxDelayMs;
         _projectorBuffer.Value = t.ProjectorBufferMs;
+        _picture.SelectedIndex = (int)t.Picture;
     }
 
     private StreamTuning Tuning() => new(
@@ -223,5 +231,6 @@ internal sealed class AdvancedSettingsForm : Form
         (int)_keyframeInterval.Value,
         (double)_pace.Value,
         (int)_maxDelay.Value,
-        (int)_projectorBuffer.Value);
+        (int)_projectorBuffer.Value,
+        (PictureFit)Math.Max(0, _picture.SelectedIndex));
 }
