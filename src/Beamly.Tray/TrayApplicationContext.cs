@@ -21,6 +21,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ReceiverScanner _scanner = new(new WinRtWfdSourceAdvertiser(), new WinRtWifiDirectSinkFinder());
     private readonly JsonUserSettingsStore _settingsStore = new(Path.Combine(AppInfo.DataFolder, "settings.json"));
     private readonly CastStatusForm _status = new();
+    private readonly AdvancedSettingsForm _advanced = new();
     private readonly CastLogFile _log = new();
     private readonly TrayIcons _icons = new();
     private readonly AppUpdates _updates = new();
@@ -45,7 +46,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var opener = new SinkSessionOpener(
             new WinRtWfdSourceAdvertiser(), new WinRtWifiDirectSinkFinder(), new WinRtWifiDirectConnector(Path.Combine(AppInfo.DataFolder, "pairings.json")), new TcpRtspListenerFactory());
         var useCase = new CastScreenUseCase(
-            opener, new WfdSourceNegotiator(), new WfdPlaybackNegotiator(), new FfmpegScreenStreamer(new FfmpegStreamerOptions(Diagnostics: _log.Write)));
+            opener, new WfdSourceNegotiator(), new WfdPlaybackNegotiator(), new FfmpegScreenStreamer(new FfmpegStreamerOptions(Diagnostics: OnStreamReport)));
         _controller = new CastController(useCase, MaxAttempts);
         _settings = _settingsStore.Load();
         var savedQuality = _settings.QualityKey is null ? null : QualityPresets.Find(_settings.QualityKey);
@@ -85,6 +86,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(_chooseItem);
         menu.Items.Add(_qualityMenu);
         menu.Items.Add(_ownerMenu);
+        menu.Items.Add(new ToolStripMenuItem("Advanced settings...", null, (_, _) => _advanced.Present(Owner, _settings.Tuning ?? new StreamTuning())));
         menu.Items.Add(startup);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Report a problem...", null, async (_, _) => await ReportProblemAsync()));
@@ -106,6 +108,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _status.RetryRequested += async () => await StartCastAsync();
         _status.ChooseReceiverRequested += async () => await ChooseReceiverAsync(castAfterwards: true);
         _status.ReportRequested += async () => await ReportProblemAsync();
+        _ = _advanced.Handle; // so diagnostics arrive even before the window is first opened
+        _advanced.Saved += SaveAdvanced;
+        _advanced.OpenLogsRequested += () => OpenFolder(CastLogFile.Folder);
         ShowState(CastState.Idle);
         _log.Write($"Beamly {AppInfo.Version} started.");
         _ = CheckForUpdatesQuietlyAsync();
@@ -127,6 +132,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _tray.ContextMenuStrip?.Dispose();
             _tray.Dispose();
             _status.Dispose();
+            _advanced.Dispose();
             _icons.Dispose();
             _controller.Dispose();
             _log.Dispose();
@@ -166,15 +172,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         var receiver = Receiver;
         var quality = QualityPresets.All[_quality];
-        _status.ShowProgress(receiver, CastProgressText.Describe(new CastProgress(CastStep.Searching, 1, MaxAttempts), receiver), bringToFront: true);
+        var searching = new CastProgress(CastStep.Searching, 1, MaxAttempts);
+        _status.ShowProgress(receiver, CastProgressText.Describe(searching, receiver), CastProgressText.Tip(searching), bringToFront: true);
         var options = new CastOptions(
             new SinkConnectionOptions(receiver, TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(20), Owner: Owner),
             quality.Resolution,
             quality.BitrateKbps,
             TimeSpan.FromSeconds(20),
-            OnMessage: entry => _log.Write(TranscriptFormatter.Describe(entry)));
+            OnMessage: entry => _log.Write(TranscriptFormatter.Describe(entry)),
+            Tuning: _settings.Tuning);
         _log.StartAttempt();
-        _log.Write(Owner == LinkOwner.Projector ? "Connection run by the projector." : "Connection run by this PC.");
+        _advanced.BeginCast();
+        _log.Write($"{(Owner == LinkOwner.Projector ? "Connection run by the projector" : "Connection run by this PC")}; {_settings.Tuning ?? new StreamTuning()}.");
         _controller.Start(options);
     }
 
@@ -240,6 +249,19 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     private LinkOwner Owner => _settings.ConnectionOwner ?? LinkOwner.Projector;
+
+    private void OnStreamReport(StreamReport report)
+    {
+        _log.Write(report.Describe());
+        _advanced.ShowReport(report);
+    }
+
+    private void SaveAdvanced(LinkOwner owner, StreamTuning tuning)
+    {
+        SaveSettings(_settings with { ConnectionOwner = owner, Tuning = tuning });
+        CheckOwner();
+        _log.Write($"Advanced settings saved: {owner}, {tuning}.");
+    }
 
     private void SelectOwner(LinkOwner owner)
     {
@@ -379,7 +401,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
-        _status.ShowProgress(Receiver, CastProgressText.Describe(progress, Receiver), bringToFront: false);
+        _status.ShowProgress(Receiver, CastProgressText.Describe(progress, Receiver), CastProgressText.Tip(progress), bringToFront: false);
     }
 
     private void ShowFinished(CastReport report)

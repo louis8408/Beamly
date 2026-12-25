@@ -12,7 +12,8 @@ public sealed record CastOptions(
     TimeSpan KeepAliveInterval,
     Action<TranscriptEntry>? OnMessage = null,
     Action? OnStreaming = null,
-    Action<CastStep>? OnStep = null);
+    Action<CastStep>? OnStep = null,
+    StreamTuning? Tuning = null);
 
 public enum CastStage
 {
@@ -89,7 +90,7 @@ public sealed class CastScreenUseCase(
         }
 
         await using var stream = await streamer.StartAsync(
-            new ScreenStreamRequest(session.Link.RemoteAddress, rtpPort.Value, format, options.BitrateKbps), stopToken);
+            new ScreenStreamRequest(session.Link.RemoteAddress, rtpPort.Value, format, options.BitrateKbps, options.Tuning), stopToken);
         progress.Report($"Streaming ({stream.Description}).");
         options.OnStreaming?.Invoke();
         options.OnStep?.Invoke(CastStep.Streaming);

@@ -27,4 +27,21 @@ public static class CastProgressText
             _ => $"Casting to {receiverName}.",
         };
     }
+
+    /// <summary>
+    /// What to tell the user under the progress line: while connecting, keep the projector ready; while casting, how
+    /// to get browser video to show (with hardware acceleration on, Chrome, Edge and Firefox send protected video
+    /// straight to the graphics card, where screen capture only sees black).
+    /// </summary>
+    public static string Tip(CastProgress progress)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        return progress.Step == CastStep.Streaming
+            ? "Video in a browser shows black on the projector? Turn off hardware acceleration and restart the browser:\n"
+                + "  - Chrome: Settings > System > Use graphics acceleration when available\n"
+                + "  - Edge: Settings > System and performance > Use graphics acceleration when available\n"
+                + "  - Firefox: Settings > General > Performance > untick Use recommended performance settings, then Use hardware acceleration when available\n\n"
+                + "You can close this window; the cast carries on."
+            : "Keep the projector on its Miracast / Screen Mirroring screen. You can close this window; Beamly keeps going.";
+    }
 }

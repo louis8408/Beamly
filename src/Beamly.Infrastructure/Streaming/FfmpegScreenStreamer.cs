@@ -23,27 +23,29 @@ public enum CaptureMethod
     Gdigrab,
 }
 
-/// <param name="Diagnostics">Gets a line every 10 s while casting about what reached the Wi-Fi and what was dropped.</param>
+/// <param name="Diagnostics">Gets reports every 10 s while casting: what reached the Wi-Fi, what was dropped, and the sound capture.</param>
 public sealed record FfmpegStreamerOptions(
     string? FfmpegPath = null,
     VideoEncoder Encoder = VideoEncoder.Nvenc,
     CaptureMethod Capture = CaptureMethod.Ddagrab,
     int MonitorIndex = 0,
     bool SystemAudio = true,
-    Action<string>? Diagnostics = null);
+    Action<StreamReport>? Diagnostics = null);
 
 /// <summary>Captures the desktop, encodes H.264 + AAC, and sends MPEG-TS over RTP with ffmpeg.</summary>
 public sealed class FfmpegScreenStreamer(FfmpegStreamerOptions options) : IScreenStreamer
 {
-    /// <summary>Forward at up to twice the video bitrate, so keyframes still leave quickly.</summary>
-    private const int PaceMultiplier = 2;
+    /// <summary>The relay forwards at up to this rate (by default twice the bitrate), so keyframes still leave quickly.</summary>
+    internal static long PacedBitsPerSecond(ScreenStreamRequest request) =>
+        (long)(request.BitrateKbps * 1000L * request.Tuning.PaceMultiplier);
 
     public async Task<IScreenCast> StartAsync(ScreenStreamRequest request, CancellationToken cancellationToken)
     {
         var ffmpeg = FfmpegLocator.Find(options.FfmpegPath)
             ?? throw new FileNotFoundException("ffmpeg.exe was not found. Install it with: winget install Gyan.FFmpeg");
 
-        var relay = PacedUdpRelay.Start(new IPEndPoint(request.Destination, request.RtpPort), request.BitrateKbps * 1000L * PaceMultiplier, options.Diagnostics);
+        var relay = PacedUdpRelay.Start(new IPEndPoint(request.Destination, request.RtpPort), PacedBitsPerSecond(request), options.Diagnostics,
+            maxDelay: TimeSpan.FromMilliseconds(request.Tuning.MaxDelayMs));
         try
         {
             return StartFfmpeg(ffmpeg, request, relay);
@@ -73,7 +75,7 @@ public sealed class FfmpegScreenStreamer(FfmpegStreamerOptions options) : IScree
         LoopbackAudioPump? audio = null;
         if (options.SystemAudio)
         {
-            audio = new LoopbackAudioPump(process.StandardInput.BaseStream);
+            audio = new LoopbackAudioPump(process.StandardInput.BaseStream, options.Diagnostics);
             audio.Start();
         }
 
@@ -87,16 +89,26 @@ public sealed class FfmpegScreenStreamer(FfmpegStreamerOptions options) : IScree
 internal static class FfmpegArguments
 {
     /// <param name="relay">The local <see cref="PacedUdpRelay"/> that forwards the stream to the projector.</param>
+    private static string Shape(int width, int height, PictureFit picture) => picture switch
+    {
+        PictureFit.Fill => string.Create(CultureInfo.InvariantCulture, $"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"),
+        PictureFit.Stretch => string.Create(CultureInfo.InvariantCulture, $"scale={width}:{height},setsar=1"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"),
+    };
+
     public static IEnumerable<string> Build(ScreenStreamRequest request, FfmpegStreamerOptions options, IPEndPoint relay)
     {
         var f = request.Format;
         var inv = CultureInfo.InvariantCulture;
         var fps = f.FramesPerSecond.ToString(inv);
         var kbps = request.BitrateKbps.ToString(inv) + "k";
-        // A twentieth of a second of encoder buffer keeps keyframes to ~60 KB (measured; 1/30 s blurred them on the projector); a 1 s buffer let one keyframe
-        // leave as ~360 packets in 10 ms, which Wi-Fi drops (and the sound packets with it).
-        var bufsize = (request.BitrateKbps / 20).ToString(inv) + "k";
-        var fit = string.Create(inv, $"scale={f.Width}:{f.Height}:force_original_aspect_ratio=decrease,pad={f.Width}:{f.Height}:(ow-iw)/2:(oh-ih)/2,format=yuv420p");
+        // The default 50 ms of encoder buffer keeps keyframes to ~60 KB (measured; 33 ms blurred them on the projector);
+        // a 1 s buffer let one keyframe leave as ~360 packets in 10 ms, which Wi-Fi drops (and the sound packets with it).
+        var tuning = request.Tuning;
+        var bufsize = (request.BitrateKbps * tuning.KeyframeBufferMs / 1000).ToString(inv) + "k";
+        var gop = (f.FramesPerSecond * tuning.KeyframeIntervalSeconds).ToString(inv);
+        var playAhead = (tuning.ProjectorBufferMs / 1000.0).ToString("0.###", inv);
+        var fit = Shape(f.Width, f.Height, request.Tuning.Picture) + ",format=yuv420p";
 
         string[] common = ["-hide_banner", "-loglevel", "warning", "-nostats"];
         string[] capture = options.Capture == CaptureMethod.Ddagrab
@@ -114,15 +126,17 @@ internal static class FfmpegArguments
         string[] rate =
         [
             "-profile:v", "baseline", "-level:v", f.EncoderLevel,
-            "-b:v", kbps, "-maxrate", kbps, "-bufsize", bufsize, "-g", fps, "-bf", "0",
+            "-b:v", kbps, "-maxrate", kbps, "-bufsize", bufsize, "-g", gop, "-bf", "0",
         ];
         string[] audio = ["-c:a", "aac", "-b:a", "128k", "-ar", "48000", "-ac", "2"];
         // 7 TS packets (1316 bytes) + 12-byte RTP header per datagram, as Miracast sinks expect.
         // Plain udp:// to the local relay, which paces it to the projector; the payload is still RTP.
         string[] output =
         [
-            "-f", "rtp_mpegts", "-muxdelay", "0", "-muxpreload", "0",
+            "-f", "rtp_mpegts", "-muxdelay", playAhead, "-muxpreload", playAhead,
             "-rtp_muxer_options", "rtpflags=skip_rtcp", // RTCP would be relayed onto the projector's video port
+            // one sound frame per packet: bundling them made sound arrive after its play time (measured), heard as blips
+            "-mpegts_muxer_options", "pes_payload_size=0",
             string.Create(inv, $"udp://{relay.Address}:{relay.Port}?pkt_size=1328"),
         ];
 

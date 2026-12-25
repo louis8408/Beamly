@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Beamly.Domain.Ports;
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
@@ -16,18 +17,25 @@ internal sealed class LoopbackAudioPump : IDisposable
     private const int BytesPerSecond = SampleRate * BlockAlign;
     private static readonly TimeSpan Slack = TimeSpan.FromMilliseconds(60);
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(20);
+    private static readonly TimeSpan ReportEvery = TimeSpan.FromSeconds(10);
 
     private readonly Stream _sink;
     private readonly WasapiRecorder _capture;
     private readonly Stopwatch _clock = new();
     private readonly Lock _gate = new();
     private readonly Timer _silenceTimer;
+    private readonly AudioStatistics _stats = new(BytesPerSecond);
+    private readonly Action<StreamReport>? _report;
+    private TimeSpan _lastReport;
+    private TimeSpan? _lastCapture;
     private long _bytesWritten;
     private bool _stopped;
 
-    public LoopbackAudioPump(Stream sink)
+    /// <param name="report">Gets a line every 10 s about captured sound and added silence.</param>
+    public LoopbackAudioPump(Stream sink, Action<StreamReport>? report = null)
     {
         _sink = sink;
+        _report = report;
         _capture = new WasapiRecorderBuilder()
             .WithLoopbackCapture()
             .WithFormat(new WaveFormat(SampleRate, 16, Channels))
@@ -56,15 +64,43 @@ internal sealed class LoopbackAudioPump : IDisposable
         _capture.Dispose();
     }
 
+    /// <summary>
+    /// Runs every 20 ms on the thread pool. If a write is still in progress (ffmpeg stopped reading and the pipe is
+    /// full), this round is skipped: waiting for the lock piled up a pool thread every 20 ms until the pool ran dry
+    /// and stopping the cast could not run (seen in a hang dump).
+    /// </summary>
     private void PadSilence()
     {
-        lock (_gate)
+        SoundReport? report = null;
+        if (!_gate.TryEnter())
         {
-            var needed = SilencePadding.BytesNeeded(_clock.Elapsed, _bytesWritten, BytesPerSecond, BlockAlign, Slack);
+            return;
+        }
+
+        try
+        {
+            var now = _clock.Elapsed;
+            var needed = SilencePadding.BytesNeeded(now, _bytesWritten, BytesPerSecond, BlockAlign, Slack, now - _lastCapture);
             if (needed > 0)
             {
+                _stats.Padded(needed, now);
                 WriteLocked(new byte[needed]);
             }
+
+            if (_report is not null && now - _lastReport >= ReportEvery)
+            {
+                report = _stats.Report(now);
+                _lastReport = now;
+            }
+        }
+        finally
+        {
+            _gate.Exit();
+        }
+
+        if (report is not null)
+        {
+            _report!(report); // outside the lock: the log write must not hold up the sound
         }
     }
 
@@ -72,6 +108,8 @@ internal sealed class LoopbackAudioPump : IDisposable
     {
         lock (_gate)
         {
+            _lastCapture = _clock.Elapsed;
+            _stats.Captured(buffer.Length, _lastCapture.Value);
             WriteLocked(buffer);
         }
     }
@@ -97,11 +135,22 @@ internal sealed class LoopbackAudioPump : IDisposable
 
 internal static class SilencePadding
 {
+    /// <summary>Windows has stopped delivering sound (the PC went quiet) once nothing arrived for this long.</summary>
+    public static readonly TimeSpan QuietAfter = TimeSpan.FromMilliseconds(100);
+
     /// <summary>
     /// How much silence to insert so the audio clock never falls more than <paramref name="slack"/> behind real time.
+    /// Nothing while Windows is still delivering (<paramref name="sinceLastCapture"/> under <see cref="QuietAfter"/>):
+    /// silence slipped in between its bursts is heard as a tick.
     /// </summary>
-    public static int BytesNeeded(TimeSpan elapsed, long bytesWritten, int bytesPerSecond, int blockAlign, TimeSpan slack)
+    /// <param name="sinceLastCapture">Time since Windows last delivered sound; null if it never has.</param>
+    public static int BytesNeeded(TimeSpan elapsed, long bytesWritten, int bytesPerSecond, int blockAlign, TimeSpan slack, TimeSpan? sinceLastCapture)
     {
+        if (sinceLastCapture < QuietAfter)
+        {
+            return 0;
+        }
+
         var due = (long)((elapsed - slack).TotalSeconds * bytesPerSecond);
         var behind = due - bytesWritten;
         return behind <= 0 ? 0 : (int)(behind - (behind % blockAlign));
