@@ -14,7 +14,7 @@ public sealed class StreamTuningTests
         Assert.Equal(2.0, tuning.PaceMultiplier);
         Assert.Equal(250, tuning.MaxDelayMs);
         Assert.Equal(30, tuning.ProjectorBufferMs);
-        Assert.Equal(PictureFit.Fit, tuning.Picture); // shows the whole desktop; Fill is for full-screen video on wide screens // measured: the only value where sound is never late and still one frame per packet
+        Assert.Equal(PictureFit.Fill, tuning.Picture); // tested on the Elfin Flip from a 21:9 screen: full-screen video fills it // measured: the only value where sound is never late and still one frame per packet
     }
 
     [Fact]

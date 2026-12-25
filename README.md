@@ -71,12 +71,15 @@ replugging a USB Wi-Fi adapter resets Windows' Wi-Fi Direct state.
 ## Troubleshooting
 
 - **VPN software** (NordVPN was confirmed) can block the Miracast control connection even when disconnected.
+- **Black bars or cut-off edges**: if your screen is not 16:9 (e.g. a 21:9 ultrawide), choose **Picture** in
+  Advanced settings: *Fill* (default) uses the whole projector and cuts off the sides, *Fit* shows the whole desktop
+  with black bars, *Stretch* squashes it.
 - **Blocky or smeared picture**: video packets are being lost over the air.
   - Plug the USB Wi-Fi adapter into a port on the back of the PC. Front-panel and USB 3 ports can interfere with 2.4 GHz.
   - Try the other option under **Connection** in the tray menu. By default the projector runs the Wi-Fi Direct
     connection and picks its channel; many USB adapters can only run it on 2.4 GHz themselves.
-  - **Advanced settings...** in the tray menu shows live diagnostics while casting (packets dropped, sound gaps) and
-    lets you tune keyframe size and interval, send pace and maximum delay. Change one value at a time.
+  - **Advanced settings...** in the tray menu shows live diagnostics charts while casting (packets dropped, sound gaps)
+    and lets you tune keyframe size and interval, send pace, maximum delay and projector buffer. Change one value at a time.
   - The log (tray menu → Open logs folder) has the same numbers every 10 s. "dropped N late" means the Wi-Fi could
     not keep up; "gaps while sound was playing" means Windows delivered sound late.
 - **Copy-protected video**: browser playback may show black unless hardware acceleration is turned off in the

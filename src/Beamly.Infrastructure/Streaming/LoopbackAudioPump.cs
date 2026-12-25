@@ -64,10 +64,20 @@ internal sealed class LoopbackAudioPump : IDisposable
         _capture.Dispose();
     }
 
+    /// <summary>
+    /// Runs every 20 ms on the thread pool. If a write is still in progress (ffmpeg stopped reading and the pipe is
+    /// full), this round is skipped: waiting for the lock piled up a pool thread every 20 ms until the pool ran dry
+    /// and stopping the cast could not run (seen in a hang dump).
+    /// </summary>
     private void PadSilence()
     {
         SoundReport? report = null;
-        lock (_gate)
+        if (!_gate.TryEnter())
+        {
+            return;
+        }
+
+        try
         {
             var now = _clock.Elapsed;
             var needed = SilencePadding.BytesNeeded(now, _bytesWritten, BytesPerSecond, BlockAlign, Slack, now - _lastCapture);
@@ -82,6 +92,10 @@ internal sealed class LoopbackAudioPump : IDisposable
                 report = _stats.Report(now);
                 _lastReport = now;
             }
+        }
+        finally
+        {
+            _gate.Exit();
         }
 
         if (report is not null)

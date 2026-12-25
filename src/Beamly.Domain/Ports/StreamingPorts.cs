@@ -41,7 +41,7 @@ public sealed record StreamTuning(
     double PaceMultiplier = 2.0,
     int MaxDelayMs = 250,
     int ProjectorBufferMs = 30,
-    PictureFit Picture = PictureFit.Fit)
+    PictureFit Picture = PictureFit.Fill)
 {
     public static readonly (int Min, int Max) KeyframeBufferRange = (20, 1000);
     public static readonly (int Min, int Max) KeyframeIntervalRange = (1, 10);
@@ -55,7 +55,7 @@ public sealed record StreamTuning(
         Math.Clamp(PaceMultiplier, PaceRange.Min, PaceRange.Max),
         Math.Clamp(MaxDelayMs, MaxDelayRange.Min, MaxDelayRange.Max),
         Math.Clamp(ProjectorBufferMs, ProjectorBufferRange.Min, ProjectorBufferRange.Max),
-        Enum.IsDefined(Picture) ? Picture : PictureFit.Fit);
+        Enum.IsDefined(Picture) ? Picture : PictureFit.Fill);
 }
 
 /// <summary>A running capture + encode + send pipeline; disposing it stops the stream.</summary>
